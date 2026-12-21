@@ -54,5 +54,40 @@ jobs:
           name: Neon-Windows
           path: |
             dist/Neon-*-win-x64-Setup.exe
+            dist/Neon-*-win-x64-Setup.exe.blockmap
             dist/Neon-*-win-x64.zip
+            dist/latest.yml
           if-no-files-found: error
+
+  # After a green Windows build on main, publish the Windows release for the
+  # version in package.json if it doesn't exist yet. Bump the version to ship.
+  release:
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Neon-Windows
+          path: dist
+      - name: Publish the Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(node -p 'require("./package.json").version')"
+          tag="v$v"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists; bump the version in package.json to ship a new one."
+            exit 0
+          fi
+          cd dist
+          cp "Neon-$v-win-x64-Setup.exe" Neon-Windows-Setup.exe
+          cp "Neon-$v-win-x64.zip" Neon-Windows-Portable.zip
+          notes="../releases/$tag.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Neon $tag" --latest "$@" \
+            "Neon-$v-win-x64-Setup.exe" "Neon-$v-win-x64-Setup.exe.blockmap" latest.yml \
+            "Neon-$v-win-x64.zip" Neon-Windows-Setup.exe Neon-Windows-Portable.zip
