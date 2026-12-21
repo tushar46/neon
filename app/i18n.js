@@ -9,8 +9,7 @@ const korean = {
   "Neon is up to date": "Neon가 최신 버전입니다",
   "You’re running {version}. No newer compatible download is available.":
     "현재 버전은 {version}입니다. 호환되는 새 버전이 없습니다.",
-  "Neon {version} is available":
-    "Neon {version}을(를) 사용할 수 있습니다",
+  "Neon {version} is available": "Neon {version}을(를) 사용할 수 있습니다",
   "Review the update or install it later from the tray.":
     "업데이트를 확인하거나 나중에 트레이에서 설치하세요.",
   "Current version {version}. Download the update now? You’ll choose when to restart.":
@@ -464,6 +463,15 @@ const korean = {
   "Every click and keystroke": "모든 클릭과 키 입력",
   "Slower. You approve each step.": "더 느립니다. 단계마다 승인합니다.",
   "Hands-free": "핸즈프리",
+  "Guide mode": "가이드 모드",
+  "Neon points, circles and explains on screen, but never clicks or types.":
+    "Neon이 화면에서 가리키고 동그라미로 표시하며 설명하지만, 클릭하거나 입력하지는 않습니다.",
+  "Overlay color": "오버레이 색상",
+  Blue: "파란색",
+  Cyan: "청록색",
+  Pink: "분홍색",
+  Green: "초록색",
+  Amber: "호박색",
   "Clicks and typing": "클릭과 입력",
   "Neon never asks. Everything you request runs automatically, and it fixes its own mistakes.":
     "Neon는 묻지 않습니다. 요청한 모든 작업을 자동으로 실행하고 실수도 스스로 고칩니다.",
@@ -477,8 +485,7 @@ const korean = {
   "Tested just now. Everything works.": "방금 테스트했습니다. 모두 정상입니다.",
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Neon.":
     "이 데스크톱에서는 앱이 단축키를 설정할 수 없습니다. 키보드 설정에서 Neon를 여는 단축키를 추가하세요.",
-  "Opens and hides Neon from any app.":
-    "어떤 앱에서든 Neon를 열고 숨깁니다.",
+  "Opens and hides Neon from any app.": "어떤 앱에서든 Neon를 열고 숨깁니다.",
   "What you can say": "말할 수 있는 명령",
   "Quick commands that skip your AI": "AI를 거치지 않는 빠른 명령",
   Instructions: "지침",
@@ -566,8 +573,7 @@ const korean = {
   "Click “{name}”?": "“{name}”을(를) 클릭할까요?",
   "Double-click “{name}”?": "“{name}”을(를) 두 번 클릭할까요?",
   "Right-click “{name}”?": "“{name}”을(를) 마우스 오른쪽 버튼으로 클릭할까요?",
-  "Neon will press {keys} in {app}.":
-    "Neon가 {app}에서 {keys} 키를 누릅니다.",
+  "Neon will press {keys} in {app}.": "Neon가 {app}에서 {keys} 키를 누릅니다.",
   "Neon will press {keys}.": "Neon가 {keys} 키를 누릅니다.",
   "Neon will click “{name}” in {app}.":
     "Neon가 {app}에서 “{name}”을(를) 클릭합니다.",
@@ -1176,6 +1182,15 @@ const simplifiedChinese = {
   "Every click and keystroke": "每次点按和按键",
   "Slower. You approve each step.": "较慢。每一步都由你批准。",
   "Hands-free": "免手动操作",
+  "Guide mode": "引导模式",
+  "Neon points, circles and explains on screen, but never clicks or types.":
+    "Neon 会在屏幕上指出、圈出并讲解，但从不点击或输入。",
+  "Overlay color": "叠加层颜色",
+  Blue: "蓝色",
+  Cyan: "青色",
+  Pink: "粉色",
+  Green: "绿色",
+  Amber: "琥珀色",
   "Clicks and typing": "点按和输入操作",
   "Neon never asks. Everything you request runs automatically, and it fixes its own mistakes.":
     "Neon 不会请求确认。你要求的所有操作都会自动执行，出错时也会自行纠正。",
@@ -1277,8 +1292,7 @@ const simplifiedChinese = {
   "Right-click “{name}”?": "右键点按“{name}”？",
   "Neon will press {keys} in {app}.": "Neon 将在 {app} 中按下 {keys}。",
   "Neon will press {keys}.": "Neon 将按下 {keys}。",
-  "Neon will click “{name}” in {app}.":
-    "Neon 将在 {app} 中点按“{name}”。",
+  "Neon will click “{name}” in {app}.": "Neon 将在 {app} 中点按“{name}”。",
   "Neon will click “{name}”.": "Neon 将点按“{name}”。",
   "Neon can’t read what this button does. Check the picture first.":
     "Neon 无法识别这个按钮的作用。请先查看图片。",
@@ -1326,8 +1340,7 @@ const simplifiedChinese = {
   "Paused · The target changed. Ask again.":
     "已暂停 · 目标已改变，请重新发出指令。",
 
-  "Focus a window before opening Neon.":
-    "打开 Neon 前，请先选中目标窗口。",
+  "Focus a window before opening Neon.": "打开 Neon 前，请先选中目标窗口。",
 
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，请只启用一台显示器。",
@@ -1938,6 +1951,15 @@ const traditionalChinese = {
   "Every click and keystroke": "每次點按和按鍵",
   "Slower. You approve each step.": "較慢。每一步都由你核准。",
   "Hands-free": "免手動操作",
+  "Guide mode": "引導模式",
+  "Neon points, circles and explains on screen, but never clicks or types.":
+    "Neon 會在螢幕上指出、圈出並講解，但從不點擊或輸入。",
+  "Overlay color": "疊加層顏色",
+  Blue: "藍色",
+  Cyan: "青色",
+  Pink: "粉紅色",
+  Green: "綠色",
+  Amber: "琥珀色",
   "Clicks and typing": "點按和輸入操作",
   "Neon never asks. Everything you request runs automatically, and it fixes its own mistakes.":
     "Neon 不會請你確認。你要求的所有操作都會自動執行，出錯時也會自行修正。",
@@ -1950,8 +1972,7 @@ const traditionalChinese = {
   "Tested just now. Everything works.": "剛剛測試過。一切正常。",
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Neon.":
     "你的桌面不允許應用程式設定快速鍵。請在鍵盤設定中加入開啟 Neon 的快速鍵。",
-  "Opens and hides Neon from any app.":
-    "在任何應用程式中開啟或隱藏 Neon。",
+  "Opens and hides Neon from any app.": "在任何應用程式中開啟或隱藏 Neon。",
   "What you can say": "你可以說什麼",
   "Quick commands that skip your AI": "不需 AI 的快速指令",
   Instructions: "指示",
@@ -2040,8 +2061,7 @@ const traditionalChinese = {
   "Right-click “{name}”?": "要在「{name}」上按右鍵嗎？",
   "Neon will press {keys} in {app}.": "Neon 會在 {app} 中按下 {keys}。",
   "Neon will press {keys}.": "Neon 會按下 {keys}。",
-  "Neon will click “{name}” in {app}.":
-    "Neon 會在 {app} 中按一下「{name}」。",
+  "Neon will click “{name}” in {app}.": "Neon 會在 {app} 中按一下「{name}」。",
   "Neon will click “{name}”.": "Neon 會按一下「{name}」。",
   "Neon can’t read what this button does. Check the picture first.":
     "Neon 無法辨識這個按鈕的作用。請先查看圖片。",
@@ -2089,8 +2109,7 @@ const traditionalChinese = {
   "Paused · The target changed. Ask again.":
     "已暫停 · 目標已變更，請重新發出指令。",
 
-  "Focus a window before opening Neon.":
-    "開啟 Neon 前，請先選取目標視窗。",
+  "Focus a window before opening Neon.": "開啟 Neon 前，請先選取目標視窗。",
 
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，請只啟用一台顯示器。",

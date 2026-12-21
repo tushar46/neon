@@ -31,8 +31,23 @@ function drawLine(el, x, y, w, h) {
   svg.innerHTML = '<line x2="100%" y2="100%"/>';
   el.append(svg);
 }
+// Overlay colours people can pick in Settings. The label text stays readable.
+const palette = {
+  blue: ["#1763e6", "#ffffff"],
+  cyan: ["#19d3e0", "#06121a"],
+  pink: ["#e83fc4", "#ffffff"],
+  green: ["#22c467", "#06140c"],
+  amber: ["#f5a524", "#1a1204"],
+};
+function paint(color) {
+  const [accent, text] = palette[color] || palette.blue;
+  const root = document.documentElement.style;
+  root.setProperty("--color-accent", accent);
+  root.setProperty("--color-text", text);
+}
 sky.on("clear", () => document.body.replaceChildren());
 sky.on("mark", (s) => {
+  paint(s.color);
   if (s.action === "pointer") {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const tip = add("pointer");
@@ -79,6 +94,10 @@ sky.on("mark", (s) => {
   const w = ((s.w || 0) * innerWidth) / 1000;
   const h = ((s.h || 0) * innerHeight) / 1000;
   if (s.action === "line") drawLine(el, x, y, w, h);
-  else drawBox(el, x, y, w, h);
+  else {
+    drawBox(el, x, y, w, h);
+    // Guide mode circles what to use instead of boxing it.
+    if (s.circle) el.style.borderRadius = "50%";
+  }
   if (s.text) placeCaption(el, s.text);
 });
