@@ -29,6 +29,8 @@ Control your Windows PC by voice in **Hindi, English or Hinglish**.
 - **Take notes** — “Notepad kholo.” → “Type meeting at ten.”
 - **Arrange windows** — “Chrome aur Notepad side by side laga do.”
 - **Screenshots** — “Screenshot lo.” Saved to `Pictures/Neon`.
+- **Guide mode** — turn it on in Settings and Neon circles the right button, labels what to do and explains one step at a time, without clicking or typing anything.
+- **Overlay colours** — pick blue, cyan, pink, green or amber for Neon's on-screen marks.
 - **Routines and research** — save workflows (“run workflow …”) and run background research reports.
 - **Any model** — Claude (Opus 5.5, Sonnet 5.5, Haiku 5.5), Gemini Live, OpenAI (API and Realtime), OpenRouter, Vercel AI Gateway, DeepSeek, TrustedRouter, ChatGPT sign-in, Ollama, LM Studio, any OpenAI-compatible server, or an on-device model.
 

@@ -486,6 +486,30 @@ const pages = {
         ),
       ),
       toggles(
+        tr("Guide mode"),
+        tr(
+          "Neon points, circles and explains on screen, but never clicks or types.",
+        ),
+        prefs.guide,
+        attempt((on) => set("guide", on)),
+      ),
+      row(
+        tr("Overlay color"),
+        "",
+        segments(
+          tr("Overlay color"),
+          [
+            ["blue", tr("Blue")],
+            ["cyan", tr("Cyan")],
+            ["pink", tr("Pink")],
+            ["green", tr("Green")],
+            ["amber", tr("Amber")],
+          ],
+          prefs.overlayColor,
+          attempt((color) => set("overlayColor", color)),
+        ),
+      ),
+      toggles(
         tr("Slower mouse"),
         tr("So you can follow along"),
         prefs.slow,

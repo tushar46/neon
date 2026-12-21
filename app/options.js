@@ -9,6 +9,9 @@ const options = {
   autoListen: flag,
   localVoice: flag,
   slow: flag,
+  guide: flag,
+  overlayColor: (value) =>
+    ["blue", "cyan", "pink", "green", "amber"].includes(value),
   shareControls: flag,
   automaticUpdates: flag,
   reviewMode: (value) => ["matters", "all", "never"].includes(value),

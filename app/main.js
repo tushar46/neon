@@ -749,6 +749,7 @@ function change(name, value) {
       "localVoice",
       "voice",
       "reviewMode",
+      "guide",
     ].includes(name)
   )
     stop();
@@ -786,6 +787,8 @@ function settings() {
     languages: languageCatalog(),
     preferences: config.preferences || "",
     slow: !!config.slow,
+    guide: !!config.guide,
+    overlayColor: config.overlayColor || "blue",
     reviewMode: reviewMode(),
     shareControls: sharesControls(config, provider()),
     // Only these desktops can name their buttons.
@@ -1489,7 +1492,11 @@ function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
   if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
   overlay.showInactive();
-  overlay.webContents.send("mark", s);
+  overlay.webContents.send("mark", {
+    ...s,
+    color: config.overlayColor || "blue",
+    circle: !!config.guide,
+  });
   clearTimeout(clearMarks);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
 }
@@ -1880,8 +1887,12 @@ async function performSingle(task) {
   acted = true;
   return runBatch([{ action: "layout", task }], true);
 }
+const pointing = ["label", "line", "box", "wait"];
 async function act(steps, localOnly = false, expectedWindow) {
   validate(steps);
+  // Guide mode: Neon shows the way and the person does the clicking.
+  if (config.guide && !steps.every((s) => pointing.includes(s.action)))
+    return guideRefusal;
   if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
     acted = true;
   return runBatch(steps, localOnly, undefined, expectedWindow);
@@ -3144,6 +3155,10 @@ async function recoverChange(
     skipped
   );
 }
+const guideRefusal =
+  "Nothing was clicked or typed: Guide mode is on. Point at the control with box and label steps instead, and explain in one short sentence what the user should do next.";
+const guideMode =
+  "Guide mode. Never click, type, press keys, scroll, open or close anything. Show the user the way instead: draw a box around the control to use, add a short label next to it saying what to do, and use a line to connect steps when helpful. Give one step at a time and wait for the user to do it before showing the next.";
 const handsFree =
   "Hands-free mode. Carry out the user's requested steps without routine approval questions or narration. If a step fails, inspect the new screenshot and try a different visible control when safe. Never guess another app, site, file or window. If the goal is ambiguous, a required detail is missing or you remain blocked, ask one short question that will let you continue. Stop at once when the user says stop, presses Esc or takes over the mouse or keyboard.";
 // Hinglish is shown in Latin letters, even when speech comes back in Devanagari.
@@ -3228,7 +3243,7 @@ function connect(voiceSession = false) {
       !linux &&
         Client === Gemini &&
         "For short spoken requests to open a new tab, scroll, control a video, hover on a named button, minimize windows, arrange apps or websites, swap sides or undo a layout, call desktop once with a wait step. Neon resolves supported commands locally from the final transcript. A hover only moves the pointer. Never turn it into a click. For multi-step work check one result before acting on the next. Do not announce success before the desktop result. If the result is uncertain, say so and never repeat an uncertain click.",
-      reviewMode() === "never" && handsFree,
+      config.guide ? guideMode : reviewMode() === "never" && handsFree,
       config.preferences,
     ]
       .filter(Boolean)
