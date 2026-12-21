@@ -1,4 +1,5 @@
 const { serviceName } = require("./ai");
+const { checkAnthropicKey } = require("./anthropic");
 const {
   normalizeBaseUrl,
   chatCompletionsPath,
@@ -30,6 +31,15 @@ class Refused extends Error {
 async function checkKey(id, model, key, request = fetch) {
   const service = serviceName(id);
   const values = { service };
+  if (id === "anthropic") {
+    const status = await checkAnthropicKey(model, key, request).catch(() => {
+      throw new Refused(
+        "Couldn’t reach {service}. Check your internet connection, then try again.",
+        values,
+      );
+    });
+    return refusal(status, true, values);
+  }
   // TrustedRouter lists its models to anyone, so only a real request can tell.
   const [url, header] = checks[id]?.(encodeURIComponent(model)) || [
     "https://api.trustedrouter.com/v1/chat/completions",
@@ -59,7 +69,9 @@ async function checkKey(id, model, key, request = fetch) {
     );
   });
   response.body?.cancel().catch(() => {});
-  const { status } = response;
+  return refusal(response.status, header, values);
+}
+function refusal(status, header, values) {
   if (status === 401 || (header && [400, 403].includes(status)))
     throw new Refused(
       "{service} didn’t accept this key. Copy the whole key and try again.",

@@ -1,3 +1,4 @@
+const { blockedText } = require("./safety-gate");
 const { quickCommand } = require("./languages");
 const { splitCommand } = require("./neon-commands");
 const { shortcut } = require("./shortcuts");
@@ -552,6 +553,10 @@ function validate(steps) {
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
       throw Error("Invalid text");
+    if (a === "type") {
+      const blocked = blockedText(s.text);
+      if (blocked) throw Error(blocked);
+    }
     // An optional hint for local targeting. Drop anything unusable instead
     // of failing the whole call.
     if (s.target !== undefined) {

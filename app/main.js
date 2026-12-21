@@ -22,9 +22,7 @@ const linux = process.platform === "linux";
 const driver = linux ? require("./linux").linux() : require("./native");
 const { wayland } = driver;
 if (waylandOnly && !wayland) {
-  console.error(
-    "NEON_WAYLAND_LOCAL requires a niri or Sway Wayland session.",
-  );
+  console.error("NEON_WAYLAND_LOCAL requires a niri or Sway Wayland session.");
   return app.exit(1);
 }
 
@@ -61,6 +59,7 @@ const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
+const { Claude, anthropicModels } = require("./anthropic");
 const {
   ready,
   discover,
@@ -1025,6 +1024,8 @@ handle("models", async () => {
     vercel: gatewayModels,
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
+    anthropic: async () =>
+      anthropicModels(readKey("anthropic", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
@@ -3193,6 +3194,7 @@ function connect(voiceSession = false) {
     trustedrouter: TrustedRouter,
     vercel: Vercel,
     deepseek: DeepSeek,
+    anthropic: Claude,
     custom: CustomGateway,
   }[mode];
   let settled;
@@ -3390,6 +3392,7 @@ const links = {
   vercel:
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
+  anthropic: "https://platform.claude.com/settings/keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
   voiceGuide:
     "https://github.com/" +

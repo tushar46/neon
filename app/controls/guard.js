@@ -9,6 +9,7 @@ const {
   nameScore,
 } = require("./map");
 const { cost, needsHand } = require("./cost");
+const { riskyName } = require("../safety-gate");
 const { expectation, verifyGoal, buttonRenamed } = require("../evidence");
 const renamed = "Clicked once. The button label changed.";
 
@@ -126,6 +127,9 @@ class Guard {
   }
   asks(step, item, kind) {
     const mode = this.reviewMode();
+    // The floor every mode keeps: paying or permanently erasing always asks.
+    if (step.action.includes("click") && riskyName(item?.name ?? step.target))
+      return true;
     // Hands-free: the person already allowed everything they ask for,
     // sends included. Nothing waits for a click on Allow.
     if (mode === "never") return false;

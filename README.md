@@ -30,7 +30,7 @@ Control your Windows PC by voice in **Hindi, English or Hinglish**.
 - **Arrange windows** — “Chrome aur Notepad side by side laga do.”
 - **Screenshots** — “Screenshot lo.” Saved to `Pictures/Neon`.
 - **Routines and research** — save workflows (“run workflow …”) and run background research reports.
-- **Any model** — Gemini Live, OpenAI (API and Realtime), OpenRouter, Vercel AI Gateway, DeepSeek, TrustedRouter, ChatGPT sign-in, Ollama, LM Studio, any OpenAI-compatible server, or an on-device model.
+- **Any model** — Claude (Opus 5.5, Sonnet 5.5, Haiku 5.5), Gemini Live, OpenAI (API and Realtime), OpenRouter, Vercel AI Gateway, DeepSeek, TrustedRouter, ChatGPT sign-in, Ollama, LM Studio, any OpenAI-compatible server, or an on-device model.
 
 **Ctrl + Space** toggles the floating bar. Double-tap **Space** starts a voice session. **Esc** stops the current task.
 
@@ -46,9 +46,12 @@ Control your Windows PC by voice in **Hindi, English or Hinglish**.
 | Gemini | [Limited free tier](https://ai.google.dev/gemini-api/docs/pricing) | [Google AI Studio](https://aistudio.google.com/apikey) |
 | OpenRouter | [Selected `:free` models](https://openrouter.ai/docs/guides/routing/model-variants/free) | [OpenRouter keys](https://openrouter.ai/keys) |
 | OpenAI | [Paid API](https://openai.com/api/pricing/) | [OpenAI keys](https://platform.openai.com/api-keys) |
+| Claude (Anthropic) | [Paid API](https://claude.com/pricing#api) | [Claude Console keys](https://platform.claude.com/settings/keys) |
 
 ## Privacy and safety
 
+- **Hard safety gate.** Neon never types commands that erase data or change your system (`rm -rf`, `format`, `del /s`, `Remove-Item -Recurse`, `diskpart`, `reg delete`, `shutdown`, download-and-run one-liners) and never types API or private keys, in any mode and with any model.
+- **Pay and permanent-delete buttons always ask**, even in hands-free mode (Pay now, Buy now, Place order, Checkout, Delete permanently, Empty Recycle Bin…).
 - **Neon asks before risky actions.** By default Neon asks before anything that would pay, send, delete, move or record something. You can switch to hands-free in **Connections → Approvals**.
 - **Your API key stays on your computer**, encrypted with Windows secure storage, and is only sent to the provider you chose.
 - **Screen and voice** go only to your chosen AI provider, and only while a session runs.

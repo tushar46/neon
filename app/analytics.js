@@ -26,6 +26,7 @@ const providers = new Set([
   "custom",
   "openrouter",
   "deepseek",
+  "anthropic",
   "codex",
   "vercel",
 ]);
