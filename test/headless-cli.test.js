@@ -920,7 +920,7 @@ test("typing aimed at the terminal that approves it sends nothing", async () => 
     ...d,
     ...during(() => {}),
     argv: ["x"],
-    ask: model([{ action: "type", text: "rm -rf ~\n" }]),
+    ask: model([{ action: "type", text: "echo hello\n" }]),
   });
   assert.equal(await run.code, 1);
   assert.deepEqual(d.log, []);

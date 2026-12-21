@@ -9,6 +9,7 @@ const names = {
   api: "OpenAI",
   vercel: "Vercel AI Gateway",
   deepseek: "DeepSeek",
+  anthropic: "Anthropic",
   custom: "OpenAI-compatible API",
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
@@ -22,6 +23,7 @@ const slots = {
   api: "secret",
   vercel: "gatewaySecret",
   deepseek: "deepseekSecret",
+  anthropic: "anthropicSecret",
   custom: "customSecret",
   openrouter: "routerSecret",
   trustedrouter: "trustedRouterSecret",
@@ -34,6 +36,7 @@ const variables = {
   api: "OPENAI_API_KEY",
   vercel: "AI_GATEWAY_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
   custom: "NEON_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   trustedrouter: "TRUSTEDROUTER_API_KEY",
@@ -65,6 +68,7 @@ const defaults = {
   api: "gpt-realtime-2.1",
   vercel: "openai/gpt-6.1-terra",
   deepseek: "deepseek-flash",
+  anthropic: "claude-opus-5-5",
   custom: "",
   openrouter: "openai/gpt-6.1-terra",
   trustedrouter: "anthropic/claude-haiku-5.5",
@@ -86,6 +90,7 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
+    "anthropic",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
 function modelSettings(config, env = process.env) {
@@ -210,7 +215,9 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (id === "vercel" && /^(sk-|AIza|AQ\.|vcp_)/.test(key))
         throw Error("Use a Vercel AI Gateway API key.");
       if (
-        ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
+        ["openai", "api", "deepseek", "trustedrouter", "anthropic"].includes(
+          id,
+        ) &&
         key.startsWith("sk-or-")
       )
         throw Error("Choose OpenRouter for this key.");
@@ -219,6 +226,10 @@ function saveConfig(config, prefs, storage, env = process.env) {
         key.startsWith("sk-proj-")
       )
         throw Error("Choose OpenAI for this key.");
+      if (id !== "anthropic" && id !== "custom" && key.startsWith("sk-ant-"))
+        throw Error("Choose Anthropic for this key.");
+      if (id === "anthropic" && !key.startsWith("sk-ant-"))
+        throw Error("Use an Anthropic API key beginning with sk-ant-.");
       if (slot === "routerSecret" && !key.startsWith("sk-or-"))
         throw Error("Use an OpenRouter key beginning with sk-or-.");
       if (["gemini", "google"].includes(id) && key.startsWith("sk-"))

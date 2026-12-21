@@ -157,11 +157,25 @@ test("hands-free never asks, for any action Neon can take", () => {
     { action: "press", text: "meta+d" },
     { action: "click", x: 500, y: 500, effect: "none" },
     { action: "click", target: "Delete", effect: "delete" },
-    { action: "click", target: "Buy now", effect: "pay" },
+    { action: "click", target: "Send", effect: "send" },
     { action: "type", text: "hello\n" },
     { action: "record", seconds: 2 },
   ])
     assert.equal(guard.asks(step, { number: 3 }, cost(step)), false);
+});
+
+test("hands-free still asks before buttons that pay or erase for good", () => {
+  const guard = new Guard({
+    access: { close() {} },
+    reviewMode: () => "never",
+  });
+  for (const step of [
+    { action: "click", target: "Buy now", effect: "pay" },
+    { action: "click", target: "Delete permanently", effect: "delete" },
+  ])
+    assert.equal(guard.asks(step, { number: 3 }, cost(step)), true);
+  const step = { action: "click", x: 1, y: 1, effect: "none" };
+  assert.equal(guard.asks(step, { name: "Place order" }, cost(step)), true);
 });
 
 test("Win+D phrases show the desktop on Windows only", () => {
