@@ -1,0 +1,76 @@
+{
+ "wake": [
+  "hey neon",
+  "hey nee on",
+  "hey neeon",
+  "hey nion",
+  "hi neon",
+  "hi nee on",
+  "hi neeon",
+  "hi nion",
+  "hello neon",
+  "hello nee on",
+  "hello neeon",
+  "hello nion",
+  "okay neon",
+  "okay nee on",
+  "okay neeon",
+  "okay nion",
+  "ok neon",
+  "ok nee on",
+  "ok neeon",
+  "ok nion"
+ ],
+ "commands": {
+  "open notepad": [
+   "open notepad",
+   "notepad kholo"
+  ],
+  "open calculator": [
+   "open calculator",
+   "calculator kholo",
+   "calculator khol do"
+  ],
+  "open youtube": [
+   "open youtube",
+   "youtube kholo",
+   "youtube khol do"
+  ],
+  "youtube search": [
+   "youtube search",
+   "search youtube",
+   "youtube search karo",
+   "youtube search kar do"
+  ],
+  "open chrome": [
+   "open chrome",
+   "chrome kholo"
+  ],
+  "scroll down": [
+   "scroll down",
+   "neeche karo"
+  ],
+  "scroll up": [
+   "scroll up",
+   "upar karo"
+  ],
+  "show numbers": [
+   "show numbers",
+   "numbers dikhao"
+  ],
+  "help": [
+   "what can you do",
+   "help",
+   "tum kya kar sakte ho"
+  ],
+  "sleep": [
+   "go to sleep",
+   "sleep mode"
+  ],
+  "stop": [
+   "stop",
+   "stop listening",
+   "ruko"
+  ]
+ }
+}

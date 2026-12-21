@@ -1,0 +1,56 @@
+# Runs the tests and builds the Windows installer on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Wake word grammar recognizes "Hey Neon"
+        shell: pwsh
+        run: |
+          $out = powershell -NoProfile -ExecutionPolicy Bypass -File app/wake.ps1 -TestAudio
+          $out
+          if (-not ($out -match '^hey neon => hey neon ')) { throw 'Hey Neon was not recognized' }
+      - name: Build the installer and portable zip
+        run: npx electron-builder --win --x64 --publish never
+      - name: Verify the packaged app
+        run: node scripts/verify-update.js win32 x64
+      - name: Install silently and launch
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'Neon-*-win-x64-Setup.exe' | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\neon\Neon.exe'
+          if (-not (Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Neon.exe | Select-Object -First 1 | ForEach-Object { $exe = $_.FullName } }
+          if (-not (Test-Path $exe)) { throw "Neon.exe not installed" }
+          Write-Output "Installed at $exe"
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 25
+          if ($p.HasExited) { throw "Neon exited early with code $($p.ExitCode)" }
+          Write-Output "Neon is running (pid $($p.Id))"
+          Get-Process Neon | Format-Table Id, ProcessName, WorkingSet -AutoSize
+          Stop-Process -Name Neon -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neon-Windows
+          path: |
+            dist/Neon-*-win-x64-Setup.exe
+            dist/Neon-*-win-x64.zip
+          if-no-files-found: error
