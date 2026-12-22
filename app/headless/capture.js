@@ -1,6 +1,7 @@
 // Screen capture without Electron. Frames and crops come from system tools,
 // geometry from the same API the input driver uses, so the 0–1000 grid maps
 // onto the space that move() expects on each platform.
+const { finder } = require("../password-mask");
 const { execFile } = require("node:child_process");
 const fs = require("node:fs/promises");
 const { tmpdir } = require("node:os");
@@ -338,6 +339,20 @@ function user32() {
   };
 }
 
+// Paint over password boxes before the picture is encoded. A failure to load
+// UI Automation leaves the list empty rather than failing the capture.
+const mask = (dx, dy) =>
+  process.env.NEON_SHOW_PASSWORDS
+    ? ""
+    : `$pw=@()
+try {
+${finder}
+$pw = & $NeonSecrets
+} catch { $pw=@() }
+$brush=New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(16,16,24))
+foreach($r in $pw){$g.FillRectangle($brush,[int]($r[0]-${dx}-4),[int]($r[1]-${dy}-4),[int]($r[2]+8),[int]($r[3]+8))}
+`;
+
 // Only finite numbers reach the script, never model text.
 function shot(kind, r) {
   const head = `$ErrorActionPreference='Stop'
@@ -357,7 +372,7 @@ $h=[math]::Max(1,[math]::Min($s.Height-$y,[math]::Floor($s.Height*${r.h}/1000)))
 $b=New-Object System.Drawing.Bitmap($w,$h)
 $g=[System.Drawing.Graphics]::FromImage($b)
 $g.CopyFromScreen($s.X+$x,$s.Y+$y,0,0,$b.Size)
-$b.Save($o,[System.Drawing.Imaging.ImageFormat]::Png)
+${mask("($s.X+$x)", "($s.Y+$y)")}$b.Save($o,[System.Drawing.Imaging.ImageFormat]::Png)
 [Convert]::ToBase64String($o.ToArray())`
     );
   return (
@@ -365,7 +380,7 @@ $b.Save($o,[System.Drawing.Imaging.ImageFormat]::Png)
     `$b=New-Object System.Drawing.Bitmap($s.Width,$s.Height)
 $g=[System.Drawing.Graphics]::FromImage($b)
 $g.CopyFromScreen($s.X,$s.Y,0,0,$b.Size)
-$k=[math]::Min(1,1440/[math]::Max($s.Width,$s.Height))
+${mask("$s.X", "$s.Y")}$k=[math]::Min(1,1440/[math]::Max($s.Width,$s.Height))
 $w=[math]::Max(1,[math]::Round($s.Width*$k))
 $h=[math]::Max(1,[math]::Round($s.Height*$k))
 $t=New-Object System.Drawing.Bitmap($w,$h)

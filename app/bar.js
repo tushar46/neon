@@ -546,14 +546,14 @@ function capture() {
   return opening;
 }
 const frameCanvas = document.createElement("canvas");
-async function media(kind, arg, fresh = false) {
+async function media(kind, arg, fresh = false, hide = []) {
   if (fresh) {
     // Bind every GNOME recording to a new verified source. Leave the voice
     // session and any newer recording alone on failure or cancellation.
     releaseDisplay();
     const current = displayVersion;
     try {
-      return await media(kind, arg);
+      return await media(kind, arg, false, hide);
     } finally {
       if (current === displayVersion) releaseDisplay();
     }
@@ -593,6 +593,18 @@ async function media(kind, arg, fresh = false) {
     c.width,
     c.height,
   );
+  // Password boxes Windows reported, in thousandths of this picture.
+  if (Array.isArray(hide) && hide.length) {
+    const g = c.getContext("2d");
+    g.fillStyle = "#101018";
+    for (const r of hide)
+      g.fillRect(
+        Math.floor((r.x * c.width) / 1000),
+        Math.floor((r.y * c.height) / 1000),
+        Math.ceil((r.w * c.width) / 1000) + 1,
+        Math.ceil((r.h * c.height) / 1000) + 1,
+      );
+  }
   return kind === "crop" ? c.toDataURL() : c.toDataURL("image/jpeg", 0.78);
 }
 function record(seconds) {
@@ -724,7 +736,7 @@ sky.on("ui", async (name, data) => {
         sky.send(
           "result",
           data.id,
-          await media(data.kind, data.arg, data.fresh),
+          await media(data.kind, data.arg, data.fresh, data.hide),
         );
       } catch (e) {
         sky.send("result", data.id, null, e.message);

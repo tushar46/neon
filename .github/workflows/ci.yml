@@ -30,6 +30,8 @@ jobs:
           # Any configured "Hey Neon" spelling (neon, nee on, neeon, nion) counts as the wake phrase.
           if (-not ($out -match '(?m)^hey neon => hey (neon|nee on|neeon|nion) 0\.(8[5-9]|9)')) { throw 'Hey Neon was not recognized' }
           if (-not ($out -match '(?m)^hey neon open notepad => hey \S+( on)? open notepad ')) { throw 'Hey Neon + command was not recognized' }
+      - name: Password boxes are hidden from screenshots
+        run: node scripts/check-password-mask.js
       - name: Build the installer and portable zip
         run: npx electron-builder --win --x64 --publish never
       - name: Verify the packaged app
