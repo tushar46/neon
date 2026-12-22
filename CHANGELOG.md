@@ -2,6 +2,12 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.10.0](https://github.com/tushar46/neon/releases/tag/v1.10.0) — learning brain
+
+- Learning brain: Neon remembers what worked, what failed and the user's corrections per task, and hands those notes to the AI for similar tasks. Encrypted on the PC, never keeps typed text, on/off and Forget under Connections.
+- Local activity log (`neon-activity.log`) of tasks, steps and outcomes, for diagnosing failed steps.
+- CI checks real keyboard typing into a Windows text box.
+
 ## [1.9.0](https://github.com/tushar46/neon/releases/tag/v1.9.0) — Hey Neon on more PCs, Hinglish, Guide
 
 - New Guide tab: everything Neon can do, with tap-to-try examples, including Hindi and Hinglish.

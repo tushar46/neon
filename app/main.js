@@ -179,6 +179,29 @@ const { identify, closeVision } = require("./visual-target");
 const { glide, track, pageWheel, clickReload } = require("./pointer-tracking");
 const { ContextMemory } = require("./context-memory");
 const memory = new ContextMemory();
+const { Learning, describe: describeStep } = require("./learning");
+// What worked and what failed on earlier tasks, handed to the AI next time.
+const learning = new Learning();
+const frontName = () => {
+  try {
+    return frontApp()?.id || "";
+  } catch {
+    return "";
+  }
+};
+let hinted = "";
+const { createActivityLog } = require("./activity-log");
+let activity = () => {};
+function logTask(text) {
+  const asked = /password|passcode|otp|\bpin\b|card|cvv|token|secret/i.test(
+    text,
+  )
+    ? "(private request)"
+    : JSON.stringify(String(text).slice(0, 140));
+  activity(
+    `task ${asked} ai=${provider()} model=${modelSettings(config, providerEnv)[provider()] || ""} app=${frontName()} background=${background()}`,
+  );
+}
 const { Attempts, Progress, semantic } = require("./evidence");
 const { Studio } = require("./studio");
 const attempts = new Attempts();
@@ -441,6 +464,7 @@ async function ownKeys(send) {
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 // Each step shows on the dashboard and in the island.
 function stepNote(text) {
+  activity("note " + text);
   hub?.notify("step", text);
   island?.ui("status", text);
 }
@@ -1352,6 +1376,21 @@ function stop(message = "") {
   presence?.setToolTip("Neon");
   globalShortcut.unregister("Escape");
   ui("reset");
+  if (message) {
+    const original = originals.get(message) || message;
+    activity("stopped: " + original);
+    // Only a real failure is a lesson. Taking over, limits and lost
+    // connections say nothing about how to do the task.
+    learning.end(
+      troubleKind(original, provider()) === "other" &&
+        !/^(?:Paused · You took control|Cancelled|No action taken)/.test(
+          original,
+        )
+        ? "failed"
+        : "stopped",
+      original,
+    );
+  } else learning.end("stopped");
   if (message && !switchAfterLimit(message)) problem(message);
 }
 // Which AIs this request already tried, so a switch never goes round in circles.
@@ -1412,6 +1451,8 @@ function finish(message, kind = "done") {
     message = unsure(tr);
   }
   attempts.clear();
+  activity("finished " + kind + ": " + String(message || "").slice(0, 200));
+  learning.end(kind === "done" ? "done" : "stopped");
   if (memoryInput && kind === "done" && !uncertain(message))
     studio.learn(memoryInput);
   if (memoryInput) memory.record(memoryInput, message, kind);
@@ -3132,6 +3173,9 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             ? await backgroundClicks.fill(s.text, signal)
             : null;
         if (token !== epoch) throw Error("Cancelled");
+        activity(
+          `type ${[...s.text].length} characters ${filled ? "filled in the background" : "with the keyboard"} window=${String(target)} field=${String(field)}`,
+        );
         if (!filled)
           await ownKeys(() =>
             typeWindowsText(
@@ -3155,6 +3199,12 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         }
       }
       if (a === "type") guard.wrote(s.text);
+      if (!localOnly) learning.step(s, before?.target?.control?.name);
+      activity(
+        "step " +
+          (describeStep(s, before?.target?.control?.name) || a) +
+          (localOnly ? " (instant)" : ""),
+      );
       // The click pulse already waited for a paint. For a named control,
       // after() also polls for the requested state. Avoid a second fixed
       // wait before starting those checks.
@@ -3431,6 +3481,8 @@ function connect(voiceSession = false) {
       request = text;
       memoryInput = text;
       acted = false;
+      learning.begin(text, frontName());
+      logTask(text);
       if (isWorkflow(text)) return runWorkflow(text, true);
       const task = desktopRequest(text);
       if (task) return performDesktop(task);
@@ -3447,8 +3499,16 @@ function connect(voiceSession = false) {
         includeDesktop ? desktop().describe() : "",
         guard.observe(frame, names),
       ]);
-      if (!includeDesktop || !config.shareDesktop) return controls;
-      return [journal.describe(), windows, controls, memory.describe()]
+      // What Neon learned from earlier, similar tasks, once per request.
+      let lesson = "";
+      if (share && request && hinted !== request) {
+        hinted = request;
+        lesson = learning.hint(request, frontName());
+        if (lesson) activity("using what Neon learned from similar tasks");
+      }
+      if (!includeDesktop || !config.shareDesktop)
+        return [lesson, controls].filter(Boolean).join("\n");
+      return [lesson, journal.describe(), windows, controls, memory.describe()]
         .filter(Boolean)
         .join("\n");
     },
@@ -4115,6 +4175,10 @@ async function run(input, after) {
   if (live) live.interrupt();
   else cancel();
   memoryInput = request = input;
+  if (after === undefined) {
+    learning.begin(input, frontName());
+    logTask(input);
+  }
   if (desktopIntent?.kind !== "resume") pendingPlan = null;
   metrics.send(
     "command_started",
@@ -4360,6 +4424,14 @@ else
       path.join(app.getPath("userData"), "neon-history.enc"),
       safeStorage,
       config.rememberChats === true,
+    );
+    activity = createActivityLog(
+      path.join(app.getPath("userData"), "neon-activity.log"),
+    );
+    learning.init(
+      path.join(app.getPath("userData"), "neon-learning.enc"),
+      safeStorage,
+      config.learning !== false,
     );
     applyCloudSpeech();
     // Compile the password finder now, so the first frame isn't slowed.
@@ -4633,6 +4705,11 @@ else
               if (value) backgroundClicks.warm();
               else backgroundClicks.close();
             }
+            if (op === "learning" && typeof value === "boolean") {
+              learning.set(value);
+              write({ ...config, learning: value });
+            }
+            if (op === "forgetLearning") learning.forget();
             if (op === "rememberChats" && typeof value === "boolean") {
               memory.set(value);
               write({ ...config, rememberChats: value });
@@ -4738,6 +4815,8 @@ else
             backgroundMode: backgroundClicks
               ? config.backgroundMode === true
               : undefined,
+            learning: config.learning !== false,
+            learned: learning.count,
             planProgress,
             studio: studio.snapshot(),
             rememberChats: memory.persist,

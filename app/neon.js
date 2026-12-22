@@ -610,6 +610,8 @@ function start(adapter) {
         "spaceShortcuts",
         "smartMouse",
         "backgroundMode",
+        "learning",
+        "forgetLearning",
         "rememberChats",
         "forgetMemory",
         "shareDesktop",

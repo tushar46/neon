@@ -195,11 +195,18 @@ function paint(d) {
   $("desktopCard").hidden = d.provider === "minicpm";
   $("pointerCard").hidden = d.smartMouse === undefined;
   $("backgroundRow").hidden = d.backgroundMode === undefined;
+  $("learningInfo").textContent = d.learned
+    ? "Neon has learned from " +
+      d.learned +
+      (d.learned === 1 ? " task" : " tasks") +
+      " so far."
+    : "Nothing learned yet. Neon starts with your next task.";
   for (const id of [
     "spaceShortcuts",
     "shareDesktop",
     "smartMouse",
     "backgroundMode",
+    "learning",
     "rememberChats",
   ]) {
     $(id).disabled = !!d.active;
@@ -484,6 +491,10 @@ $("mode").onchange = () => {
 $("sound").onchange = () => action("sound", $("sound").checked);
 mode();
 $("speak").onchange = () => action("speak", $("speak").checked);
+$("forgetLearning").onclick = async () => {
+  if (await action("forgetLearning"))
+    toast("Neon forgot everything it learned from your tasks.");
+};
 $("forgetMemory").onclick = async () => {
   if (await action("forgetMemory"))
     toast("Conversation memory, routines and preferences cleared.");
@@ -493,6 +504,7 @@ for (const id of [
   "shareDesktop",
   "smartMouse",
   "backgroundMode",
+  "learning",
   "rememberChats",
 ])
   $(id).onchange = async () => {

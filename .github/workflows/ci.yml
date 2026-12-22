@@ -47,6 +47,8 @@ jobs:
         run: node scripts/check-password-mask.js
       - name: Background mode presses controls without the mouse
         run: node scripts/check-background-click.js
+      - name: Keyboard typing reaches a real text box
+        run: node scripts/check-typing.js
       - name: Build the installer and portable zip
         # Signing turns on by itself once the repository has the secrets
         # WIN_CSC_LINK (a base64 .pfx or its https URL) and WIN_CSC_KEY_PASSWORD.
