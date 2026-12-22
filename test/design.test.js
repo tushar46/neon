@@ -185,22 +185,24 @@ test("Neon styles gain no raw colors, text sizes or corners", () => {
     );
   }
 });
-test("Neon README uses the local animated demo and Neon release downloads", () => {
+test("Neon README shows local images and Neon release downloads", () => {
   const page = fs.readFileSync(path.join(current.root, "README.md"), "utf8");
-  const gif = "media/neon-demo.gif";
-  assert.ok(page.includes('src="' + gif + '"'));
-  const bytes = fs.readFileSync(path.join(current.root, gif));
-  assert.equal(bytes.subarray(0, 6).toString(), "GIF89a");
-  assert.ok(bytes.includes("NETSCAPE2.0"));
+  const images = [...page.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(images.includes("media/banner.png"));
+  for (const image of images) {
+    assert.doesNotMatch(image, /^https?:/, image + " must ship in the repo");
+    const bytes = fs.readFileSync(path.join(current.root, image));
+    assert.equal(bytes.subarray(1, 4).toString(), "PNG", image);
+  }
   for (const download of [
     "Neon-Windows-Setup.exe",
     "Neon-Windows-Portable.zip",
-    "Neon-Mac-AppleSilicon.dmg",
   ])
     assert.ok(
       page.includes(
-        "https://github.com/tushar46/neon/releases/latest/download/" +
-          download,
+        "https://github.com/tushar46/neon/releases/latest/download/" + download,
       ),
     );
+  // Only Windows is built and released.
+  assert.doesNotMatch(page, /\.dmg\b/);
 });

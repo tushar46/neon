@@ -1,10 +1,10 @@
 # Neon desktop guide
 
-[Back to Neon](../README.md) · [Voice and pointer commands](../releases/v0.9.2.md) · [Workspaces and routines](../releases/v0.9.0.md)
+[Back to Neon](../README.md) · [Changelog](../CHANGELOG.md)
 
 ## First launch
 
-The Windows build is unsigned and the Mac build is not notarized. Check the source and release before opening. On Mac, drag Neon into Applications. Voice and desktop control need Microphone, Screen Recording and Accessibility permissions.
+The Windows installer is not code-signed, so SmartScreen may ask you to confirm: **More info → Run anyway**. Voice and desktop control need microphone access.
 
 Open **Connections → Add API key** and choose a Live model for conversation. For Gemini, get a key from [Google AI Studio](https://aistudio.google.com/apikey). Use **Choose model** to switch connections.
 
@@ -62,8 +62,8 @@ npm test             # run the tests
 npx electron-builder --win   # build the Windows installer into dist/
 ```
 
-See [Testing Neon](../TESTING.md) for the test data and desktop checks. Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.2` starts the [Windows and Mac release workflow](../.github/workflows/release.yml).
+See [Testing Neon](../TESTING.md) for the test data and desktop checks. Every push to `main` is tested and built on Windows by the [CI workflow](../.github/workflows/ci.yml); a new version number in `package.json` publishes a release.
 
-## Release guides
+## Release notes
 
-[v0.9.2](../releases/v0.9.2.md) · [v0.9.0](../releases/v0.9.0.md) · [v0.8.0](../releases/v0.8.0.md) · [v0.7.0](../releases/v0.7.0.md) · [v0.6.3](../releases/v0.6.3.md) · [v0.6.2](../releases/v0.6.2.md) · [v0.6.0](../releases/v0.6.0.md)
+See the [changelog](../CHANGELOG.md).

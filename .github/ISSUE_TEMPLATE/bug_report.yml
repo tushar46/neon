@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in Neon doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping make Neon better. Please don't paste API keys, passwords or private screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: Neon version
+      description: Dashboard → Settings shows it.
+      placeholder: "1.6.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: input
+    id: ai
+    attributes:
+      label: AI provider and model
+      placeholder: Claude Opus 5.5 / Gemini Live / Local commands
+  - type: textarea
+    id: said
+    attributes:
+      label: What you said or typed
+      placeholder: "Hey Neon, Chrome aur Notepad side by side laga do"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: activity
+    attributes:
+      label: Activity log (optional)
+      description: Copy the relevant lines from the dashboard's Activity tab.
+      render: text
