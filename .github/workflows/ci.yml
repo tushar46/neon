@@ -49,6 +49,8 @@ jobs:
           Write-Output "Neon is running (pid $($p.Id))"
           Get-Process Neon | Format-Table Id, ProcessName, WorkingSet -AutoSize
           Stop-Process -Name Neon -Force
+          node scripts/check-mcp.js $exe
+          if ($LASTEXITCODE -ne 0) { throw "Neon MCP server check failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: Neon-Windows

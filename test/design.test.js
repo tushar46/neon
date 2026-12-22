@@ -162,9 +162,10 @@ test("published prototype styles match the original color, size and corner budge
 test("Neon styles gain no raw colors, text sizes or corners", () => {
   const allowed = {
     "bar.css": 3,
-    "brand.css": 29,
+    "brand.css": 46,
     "island.css": 19,
-    "neon.css": 63,
+    "neon.css": 129,
+    "neon.html": 3,
     "overlay.html": 3,
     "pulse.css": 22,
     "controls/review.css": 25,

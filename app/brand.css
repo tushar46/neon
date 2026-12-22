@@ -1,27 +1,42 @@
 :root {
-  --color-surface-top: #222327;
-  --color-surface-bottom: #222327;
-  --color-surface-solid: #222327;
-  --color-accent: #1962c6;
-  --color-sky: #78afff;
-  --color-ice: #90bfff;
-  --color-well: #141519;
+  --color-surface-top: #15142e;
+  --color-surface-bottom: #0b0a1f;
+  --color-surface-solid: #111027;
+  --color-accent: #6d5cff;
+  --color-sky: #8fb8ff;
+  --color-ice: #5ffbf1;
+  --color-well: #08071a;
   --color-text-2: #dfdfe3;
   --color-text-3: #bdbfc6;
   --color-line: #ffffff22;
   --surface: var(--color-surface-solid);
 }
 #bar {
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(120deg, #5ffbf180, #4ea8ff4d, #d16bff80) border-box;
+  border: 1px solid transparent;
+  box-shadow:
+    0 10px 34px -10px #4ea8ff66,
+    0 0 0 1px #ffffff0a inset;
 }
 #command img,
 header img {
   border-radius: 0;
-  filter: grayscale(1) brightness(1.6);
+  filter: drop-shadow(0 0 6px #4ea8ffaa);
 }
 #go.mic {
-  background: var(--color-text);
-  color: var(--color-on-light);
+  background: linear-gradient(135deg, #5ffbf1, #4ea8ff 52%, #d16bff);
+  color: #fff;
+  box-shadow: 0 4px 16px -4px #7c5cffcc;
+}
+#go.mic:hover {
+  filter: brightness(1.1);
+}
+.btn.pri,
+.btn.pri:hover {
+  background: linear-gradient(135deg, #5ffbf1, #4ea8ff 52%, #d16bff);
+  color: #fff;
 }
 #win {
   background: var(--surface);
@@ -33,9 +48,10 @@ header img {
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --color-surface-solid: #fff;
-    --color-surface-top: #fff;
-    --color-surface-bottom: #fff;
+    --color-surface-solid: #fbfbff;
+    --color-surface-top: #fbfbff;
+    --color-surface-bottom: #fbfbff;
+    --color-accent: #5b4df0;
     --color-text: #191a1e;
     --color-text-2: #35363d;
     --color-text-3: #595d69;
@@ -54,11 +70,9 @@ header img {
   }
   #command img,
   header img {
-    filter: brightness(0.15) grayscale(1);
+    filter: drop-shadow(0 0 4px #4ea8ff66);
   }
-  .btn.pri,
-  .btn.pri:hover {
-    background: #191a1e;
-    color: white;
+  #bar {
+    box-shadow: 0 10px 30px -12px #6d5cff55;
   }
 }

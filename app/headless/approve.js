@@ -88,4 +88,64 @@ function terminalApprover({
   };
 }
 
-module.exports = { terminalApprover, openTerminal, describe, printable };
+// With no terminal (an MCP client starts Neon over pipes), Windows asks on the
+// desktop instead: a topmost Yes/No box the model and the pipes can't answer.
+// The steps reach PowerShell through an environment variable, never the
+// command line, so no step text is ever parsed as script.
+const dialogScript =
+  "Add-Type -AssemblyName System.Windows.Forms;" +
+  "$r=[System.Windows.Forms.MessageBox]::Show($env:NEON_APPROVAL,'Neon needs your approval'," +
+  "'YesNo','Warning','Button2','DefaultDesktopOnly');" +
+  "if($r -eq 'Yes'){exit 0}else{exit 1}";
+
+function dialogApprover({ spawn = require("node:child_process").spawn } = {}) {
+  return function approve(steps, signal) {
+    if (signal?.aborted) return Promise.reject(Error("Cancelled"));
+    const text =
+      "Neon wants to:\n\n" +
+      steps.map((s) => "• " + describe(s)).join("\n") +
+      "\n\nAllow these steps?";
+    return new Promise((resolve, reject) => {
+      const child = spawn(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-Command", dialogScript],
+        {
+          windowsHide: true,
+          stdio: "ignore",
+          env: { ...process.env, NEON_APPROVAL: text },
+        },
+      );
+      const abort = () => {
+        child.kill();
+        reject(Error("Cancelled"));
+      };
+      signal?.addEventListener("abort", abort, { once: true });
+      child.once("error", () => reject(Error("Action cancelled")));
+      child.once("exit", (code) => {
+        signal?.removeEventListener("abort", abort);
+        if (code === 0) resolve();
+        else reject(Error("Action cancelled"));
+      });
+    });
+  };
+}
+
+// The terminal when there is one, else the desktop dialog on Windows.
+function desktopApprover({
+  platform = process.platform,
+  open = openTerminal,
+  ...rest
+} = {}) {
+  const terminal = terminalApprover({ open, ...rest });
+  const dialog = platform === "win32" ? dialogApprover(rest) : null;
+  return (steps, signal) => (dialog ?? terminal)(steps, signal);
+}
+
+module.exports = {
+  terminalApprover,
+  dialogApprover,
+  desktopApprover,
+  openTerminal,
+  describe,
+  printable,
+};

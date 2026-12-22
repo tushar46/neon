@@ -10,10 +10,15 @@ const { needsReview } = require("../controls/guard");
 const { supported } = require("./runner");
 const { bindTarget, keyboard } = require("./target");
 const { terminalApprover, printable } = require("./approve");
+const { redact } = require("../redact");
 
 // Detected in this order. `env` both selects a provider and must be set to use
 // it. Providers without `env` run only when chosen with --provider.
 const providers = {
+  anthropic: {
+    env: "ANTHROPIC_API_KEY",
+    Client: () => require("../anthropic").Claude,
+  },
   openrouter: {
     env: "OPENROUTER_API_KEY",
     Client: () => require("../openrouter").OpenRouter,
@@ -139,7 +144,7 @@ function reporter({ json, stdout, stderr }) {
   let previous = "";
   // Status, marks and replies carry model text, so escape what a terminal
   // would interpret.
-  const print = (stream, text) => stream.write(printable(text) + "\n");
+  const print = (stream, text) => stream.write(printable(redact(text)) + "\n");
   return (event) => {
     if (json) return print(stdout, JSON.stringify(event));
     if (event.type === "done") {

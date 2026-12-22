@@ -207,6 +207,8 @@ function paint(d) {
     ? "On · Voice goes to Groq for fast speech recognition."
     : "Off · Speech is recognized on this computer.";
   $("forgetGroq").hidden = !d.groq;
+  if (typeof d.mcp === "string") $("mcpConfig").textContent = d.mcp;
+  $("mcpCard").hidden = typeof d.mcp !== "string";
   $("saveGroq").disabled = $("forgetGroq").disabled = !!d.active;
   $("forgetMemory").disabled = !!d.active;
   $("memoryInfo").textContent =
@@ -709,4 +711,7 @@ function paintTasks(data) {
     }
   }
 }
+$("copyMcp").onclick = async () => {
+  if (await action("copyMcp")) toast("MCP config copied");
+};
 action("state");
