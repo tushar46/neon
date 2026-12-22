@@ -7,8 +7,18 @@ const { spawn: nodeSpawn } = require("node:child_process");
 // disabled, off screen or not exactly under the point. The action runs on its
 // own thread so a dialog it opens can't stall Neon.
 const press = String.raw`
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
-Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase -TypeDefinition @'
+$ErrorActionPreference = 'Stop'
+try {
+# Use the installed .NET Framework's WPF assemblies directly. A name-only
+# Add-Type can spend its whole start searching for a module.
+$wpf = [IO.Path]::Combine([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory(), 'WPF')
+$references = foreach ($lib in 'WindowsBase', 'UIAutomationTypes', 'UIAutomationClient') {
+  $file = [IO.Path]::Combine($wpf, $lib + '.dll')
+  [void][Reflection.Assembly]::LoadFrom($file)
+  $file
+}
+Import-Module -Name ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1'))
+Add-Type -ReferencedAssemblies $references -TypeDefinition @'
 using System;
 using System.Threading;
 using System.Runtime.InteropServices;
@@ -61,6 +71,10 @@ public static class NeonPress {
 }
 '@
 [void][NeonPress]::SetProcessDPIAware()
+} catch {
+  [Console]::Out.WriteLine('FAILED ' + ($_.Exception.Message -replace '\s+', ' '))
+  exit 1
+}
 [Console]::Out.WriteLine('READY')
 while ($true) {
   $line = [Console]::In.ReadLine()
@@ -76,6 +90,7 @@ while ($true) {
 function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
   let child = null,
     ready = false,
+    failure = null,
     buffer = "",
     waiting = [];
   function start() {
@@ -90,7 +105,18 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
         windowsHide: true,
         stdio: ["pipe", "pipe", "ignore"],
         cwd: dir,
-        env: { SystemRoot, WINDIR: SystemRoot, TEMP, TMP },
+        env: {
+          SystemRoot,
+          WINDIR: SystemRoot,
+          TEMP,
+          TMP,
+          // PowerShell and the .NET compiler need their per-user caches.
+          USERPROFILE: process.env.USERPROFILE,
+          APPDATA: process.env.APPDATA,
+          LOCALAPPDATA: process.env.LOCALAPPDATA,
+          PATH: [path.join(SystemRoot, "System32"), SystemRoot, dir].join(";"),
+          PSModulePath: path.join(dir, "Modules"),
+        },
       },
     );
     const current = child;
@@ -102,6 +128,7 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
         buffer = buffer.slice(i + 1);
         if (!ready) {
           if (line === "READY") ready = true;
+          else if (line.startsWith("FAILED ")) failure = line.slice(7);
           continue;
         }
         waiting.shift()?.(line);
@@ -124,6 +151,10 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
     },
     get ready() {
       return ready;
+    },
+    // Why the helper couldn't start, for diagnostics.
+    get failure() {
+      return failure;
     },
     // Resolves { how, name } when the control was pressed, null when it
     // wasn't (use a normal click), and throws when the press may have been

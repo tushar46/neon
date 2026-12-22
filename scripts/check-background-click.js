@@ -50,7 +50,10 @@ const pointer = () =>
   clicker.warm();
   for (let i = 0; i < 40 && !(clicker.ready && fs.existsSync(out)); i++)
     await delay(500);
-  if (!clicker.ready) throw Error("The background click helper never started.");
+  if (!clicker.ready)
+    throw Error(
+      "The background click helper never started: " + (clicker.failure ?? "no answer"),
+    );
   const [, bx, by, cx, cy] = fs.readFileSync(out, "utf8").trim().split(/\s+/).map(Number);
   console.log("button at", bx, by, "checkbox at", cx, cy);
   const before = pointer();
