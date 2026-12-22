@@ -66,8 +66,21 @@ const {
   transcribe,
   endpoint,
   usePackagedWhisper,
+  useCloudSpeech,
   WhisperUnavailable,
 } = require("./local-services");
+// Fast cloud speech is off until someone saves a Groq key in the dashboard.
+function applyCloudSpeech() {
+  try {
+    useCloudSpeech(
+      config.groqSecret && safeStorage.isEncryptionAvailable()
+        ? safeStorage.decryptString(Buffer.from(config.groqSecret, "base64"))
+        : null,
+    );
+  } catch {
+    useCloudSpeech(null);
+  }
+}
 const { WhisperServer } = require("./whisper");
 const { Subscription, Server } = require("./codex");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
@@ -4197,6 +4210,7 @@ else
       safeStorage,
       config.rememberChats === true,
     );
+    applyCloudSpeech();
     try {
       if (!waylandOnly) metrics.start(config.analytics);
     } catch {
@@ -4474,6 +4488,29 @@ else
             }
             if (op === "routine" && typeof value === "boolean")
               change("reviewMode", value ? "never" : "all");
+            if (op === "groqKey") {
+              const key = typeof value === "string" ? value.trim() : "";
+              if (!/^gsk_[A-Za-z0-9]{20,200}$/.test(key))
+                throw Object.assign(
+                  Error("Use a Groq API key beginning with gsk_."),
+                  { shown: true },
+                );
+              if (!safeStorage.isEncryptionAvailable())
+                throw Object.assign(
+                  Error("Unlock the system key store first."),
+                  { shown: true },
+                );
+              write({
+                ...config,
+                groqSecret: safeStorage.encryptString(key).toString("base64"),
+              });
+              applyCloudSpeech();
+            }
+            if (op === "forgetGroq") {
+              const { groqSecret, ...rest } = config;
+              write(rest);
+              applyCloudSpeech();
+            }
             if (op === "forgetFile") taskFiles.current = null;
             if (op === "showFile")
               shell.showItemInFolder(
@@ -4540,6 +4577,7 @@ else
             canRemember: memory.available(),
             memoryCount: memory.recent().length,
             shareDesktop: !!config.shareDesktop,
+            groq: !!config.groqSecret,
             startingMic: awaitingMic,
             micDevice: config.micDevice || "",
             liveReplies: config.liveReplies !== false,

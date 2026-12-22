@@ -224,6 +224,28 @@
             Local recognition can mishear speech.
           </p>
         </article>
+        <article id="groqCard">
+          <h3>Fast cloud speech</h3>
+          <p>
+            Optional. Add a Groq API key and Neon turns your voice into text
+            with Whisper Large v3 Turbo in the cloud, usually much faster than
+            on this computer. Your voice clip goes to Groq. If Groq is
+            unreachable, Neon falls back to local speech.
+          </p>
+          <p id="groqStatus" role="status"></p>
+          <div class="workRow">
+            <input
+              id="groqKey"
+              type="password"
+              autocomplete="off"
+              placeholder="gsk_…"
+              aria-label="Groq API key"
+              maxlength="200"
+            />
+            <button id="saveGroq">Save</button>
+            <button id="forgetGroq" hidden>Remove</button>
+          </div>
+        </article>
         <article>
           <label
             ><input type="checkbox" id="liveReplies" /> Play Gemini Live voice

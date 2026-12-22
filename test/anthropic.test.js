@@ -71,6 +71,7 @@ test("chat-completions requests become Messages API requests", () => {
   assert.equal(params.model, "claude-opus-5-5");
   assert.deepEqual(params.output_config, { effort: "medium" });
   assert.equal(params.fallbacks, "default");
+  assert.deepEqual(params.cache_control, { type: "ephemeral" });
   assert.deepEqual(params.tool_choice, {
     type: "auto",
     disable_parallel_tool_use: true,

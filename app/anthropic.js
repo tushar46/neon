@@ -95,6 +95,8 @@ function toParams(body) {
     ...(system ? { system } : {}),
     messages,
     output_config: { effort },
+    // Each step resends the same system prompt, tools and earlier turns.
+    cache_control: { type: "ephemeral" },
     betas,
     fallbacks: "default",
     ...(tools.length
