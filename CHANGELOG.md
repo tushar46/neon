@@ -2,6 +2,10 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.6.2](https://github.com/tushar46/neon/releases/tag/v1.6.2) — Neon knows who it is
+
+- Ask "who are you", "what can you do" or "who made you" and Neon answers as itself: a voice-first AI desktop assistant, vibe coded by Tushar Kumar Sahu. Works with every AI provider.
+
 ## [1.6.1](https://github.com/tushar46/neon/releases/tag/v1.6.1) — rides out rate limits
 
 - Waits out "too many requests" from any provider (as long as it asks, up to 30 s, three times) instead of stopping.

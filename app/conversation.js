@@ -32,6 +32,7 @@ function conversation(text, history, preferences) {
       role: "system",
       content: [
         "Answer briefly from the conversation. Use the user's latest correction to resolve references, even if it contradicts an earlier answer. If the conversation does not say, ask for clarification. No current screen or desktop actions are available for this reply.",
+        require("./realtime").about,
         preferences,
       ]
         .filter(Boolean)
