@@ -8,6 +8,7 @@ All notable changes to Neon. Each version links to its release with the Windows 
 - Hey Neon prefers the PC's own English recognizer and falls back to the newer Windows speech (English, then Hindi) on PCs without the classic one. Clear messages for speech privacy, microphone access and missing speech packs.
 - "Hey Neon" alone wakes at a slightly lower confidence; commands still need a clear match.
 - New Hinglish wake words and commands.
+- Dashboard: no inner border in the chat box; the model name is hidden from the header.
 - CI checks both speech engines start cleanly.
 
 ## [1.8.0](https://github.com/tushar46/neon/releases/tag/v1.8.0) — auto-switch and background typing

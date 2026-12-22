@@ -1153,3 +1153,14 @@ footer {
 .guideLink:hover {
   color: var(--accent);
 }
+/* The chat box already glows as a whole; no second box around the text. */
+#prompt,
+#prompt:focus {
+  box-shadow: none;
+  outline: none;
+  border: none;
+}
+/* The AI in use is chosen under Connections, not shown in the header. */
+#model {
+  display: none;
+}

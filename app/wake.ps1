@@ -45,11 +45,11 @@ if($Engine -ne 'winrt'){
 }
 if($pick){
   $culture=$pick.Culture
-  $engine=[System.Speech.Recognition.SpeechRecognitionEngine]::new($pick)
+  $sr=[System.Speech.Recognition.SpeechRecognitionEngine]::new($pick)
   $grammar=[System.Speech.Recognition.GrammarBuilder]::new()
   $grammar.Culture=$culture
   $grammar.Append([System.Speech.Recognition.Choices]::new($phrases.ToArray()))
-  $engine.LoadGrammar([System.Speech.Recognition.Grammar]::new($grammar))
+  $sr.LoadGrammar([System.Speech.Recognition.Grammar]::new($grammar))
   try {
    if($Probe){[Console]::WriteLine('ENGINE desktop '+$culture.Name);exit 0}
    if($TestAudio){
@@ -60,22 +60,22 @@ if($pick){
       $voice.Speak($text)
       $voice.SetOutputToNull()
       $stream.Position=0
-      $engine.SetInputToWaveStream($stream)
-      $r=$engine.Recognize()
+      $sr.SetInputToWaveStream($stream)
+      $r=$sr.Recognize()
       Write-Output "$text => $($r.Text) $($r.Confidence)"
-      $engine.SetInputToNull()
+      $sr.SetInputToNull()
       $stream.Dispose()
      }
      $voice.Dispose()
      exit
    }
-   try {$engine.SetInputToDefaultAudioDevice()} catch {[Console]::WriteLine('NOMIC');exit 4}
+   try {$sr.SetInputToDefaultAudioDevice()} catch {[Console]::WriteLine('NOMIC');exit 4}
    [Console]::WriteLine('READY '+$culture.Name)
    while($true){
-     $r=$engine.Recognize([TimeSpan]::FromSeconds(5))
+     $r=$sr.Recognize([TimeSpan]::FromSeconds(5))
      if($null -ne $r){Say $r.Text $r.Confidence}
    }
-  } finally {$engine.Dispose()}
+  } finally {$sr.Dispose()}
 }
 if($Engine -eq 'desktop' -or $TestAudio){[Console]::WriteLine('NORECOGNIZER');exit 3}
 
