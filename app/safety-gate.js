@@ -1,4 +1,4 @@
-// Neon's hard safety rules (after Freefall's gate). These run on every step
+// Neon's hard safety rules. These run on every step
 // from every provider, in every review mode, hands-free included. A model can
 // never switch them off, and nothing here depends on what the screen says.
 
