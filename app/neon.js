@@ -594,11 +594,18 @@ function start(adapter) {
         "shareDesktop",
         "chatAudio",
         "micDevice",
+        "groqKey",
+        "forgetGroq",
       ].includes(op)
     ) {
       if (!w.isFocused() || adapter.state().active || occupied())
         return "Stop the current task first.";
-      await adapter.taskSetting(op, data, w);
+      try {
+        await adapter.taskSetting(op, data, w);
+      } catch (error) {
+        if (error?.shown) return error.message;
+        throw error;
+      }
       return state();
     }
     if (op === "analytics" && typeof data === "boolean" && w.isFocused()) {

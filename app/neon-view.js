@@ -203,6 +203,11 @@ function paint(d) {
     $(id).checked = !!d[id];
   }
   $("rememberChats").disabled = !!d.active || !d.canRemember;
+  $("groqStatus").textContent = d.groq
+    ? "On · Voice goes to Groq for fast speech recognition."
+    : "Off · Speech is recognized on this computer.";
+  $("forgetGroq").hidden = !d.groq;
+  $("saveGroq").disabled = $("forgetGroq").disabled = !!d.active;
   $("forgetMemory").disabled = !!d.active;
   $("memoryInfo").textContent =
     (d.canRemember ? "" : "Device encryption unavailable. Session only. ") +
@@ -486,6 +491,18 @@ for (const id of [
   $(id).onchange = async () => {
     if (!(await action(id, $(id).checked))) $(id).checked = !!current[id];
   };
+$("saveGroq").onclick = async () => {
+  const key = $("groqKey").value.trim();
+  if (!key) return toast("Paste a Groq API key first.");
+  if (await action("groqKey", key)) {
+    $("groqKey").value = "";
+    toast("Fast cloud speech is on.");
+  }
+};
+$("forgetGroq").onclick = async () => {
+  if (await action("forgetGroq"))
+    toast("Groq key removed. Speech stays on this computer.");
+};
 $("liveReplies").onchange = () =>
   action("liveReplies", $("liveReplies").checked);
 $("copy").onclick = async () => {

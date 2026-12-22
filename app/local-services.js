@@ -228,12 +228,64 @@ function timeoutError(error, signal, ms, text, tr) {
   });
 }
 const whisperTimeout = 30000;
+// Optional fast cloud speech (Groq Whisper). Off unless someone adds a key.
+// If it fails for any reason other than Stop, the local server takes over.
+const groqEndpoint = "https://api.groq.com/openai/v1/audio/transcriptions";
+const groqModel = "whisper-large-v3-turbo";
+let cloudSpeech = null;
+function useCloudSpeech(key) {
+  cloudSpeech = typeof key === "string" && key ? { key } : null;
+}
+async function cloudTranscribe(wav, request, signal, token) {
+  const form = new FormData();
+  form.append(
+    "file",
+    new Blob([Buffer.from(wav.split(",")[1], "base64")], { type: "audio/wav" }),
+    "command.wav",
+  );
+  form.append("model", groqModel);
+  form.append("response_format", "json");
+  form.append("temperature", "0");
+  if (token !== "auto") form.append("language", token);
+  const hint = vocabulary[token];
+  if (hint) form.append("prompt", hint);
+  const res = await request(groqEndpoint, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + cloudSpeech.key },
+    body: form,
+    redirect: "error",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+  });
+  if (!res.ok) throw Error("Cloud speech failed.");
+  const data = await res.json();
+  if (typeof data?.text !== "string") throw Error("Cloud speech failed.");
+  return cleanTranscript(data.text, hint);
+}
+function cleanTranscript(text, hint) {
+  const trimmed = text
+    .trim()
+    .replace(/[.!?。]+$/u, "")
+    .trim();
+  if (hint && hint.replace(/[.。]+$/u, "") === trimmed) return "";
+  return /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
+    trimmed,
+  )
+    ? ""
+    : trimmed;
+}
 async function transcribe(wav, request, signal, language, tr) {
   const token = whisperLanguage(language);
   if (!token)
     throw Error(
       "Whisper has no speech model for this language. Type a command or choose another connection.",
     );
+  if (cloudSpeech)
+    try {
+      return await cloudTranscribe(wav, request, signal, token);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      // Fall back to speech on this computer.
+    }
   // Start the server before the time limit for this clip begins.
   const server = packaged;
   const url = server
@@ -286,16 +338,7 @@ async function transcribe(wav, request, signal, language, tr) {
   });
   const text = data?.text;
   if (typeof text !== "string") throw Error("Missing local transcript.");
-  const trimmed = text
-    .trim()
-    .replace(/[.!?。]+$/u, "")
-    .trim();
-  if (hint && hint.replace(/[.。]+$/u, "") === trimmed) return "";
-  return /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
-    trimmed,
-  )
-    ? ""
-    : trimmed;
+  return cleanTranscript(text, hint);
 }
 module.exports = {
   WhisperUnavailable,
@@ -309,5 +352,6 @@ module.exports = {
   studioModel,
   verifyOllama,
   transcribe,
+  useCloudSpeech,
   timeoutError,
 };
