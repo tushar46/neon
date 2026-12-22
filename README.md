@@ -1,73 +1,122 @@
 <div align="center">
 
-<h1><img src="assets/icon.svg" width="46" align="middle" alt="" /> Neon</h1>
+<img src="media/banner.png" alt="Neon: Bolo. Neon kar dega." width="100%" />
 
-**Bolo. Neon kar dega.**
+<h3>The AI voice assistant that runs your Windows PC: in Hindi, English or Hinglish.</h3>
 
-Control your Windows PC by voice in **Hindi, English or Hinglish**.
+[![Latest release](https://img.shields.io/badge/release-v1.6.0-6d5cff?style=flat-square)](https://github.com/tushar46/neon/releases/latest)
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0e7490?style=flat-square&logo=windows)](#%EF%B8%8F-download)
+[![CI](https://img.shields.io/badge/CI-tested%20on%20Windows-22c55e?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-996%20passing-22c55e?style=flat-square)](test)
+[![MCP](https://img.shields.io/badge/MCP-server-d16bff?style=flat-square)](#-use-neon-from-claude-cursor-and-other-ai-apps)
+[![Electron](https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white)](package.json)
+[![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
 
-[![MIT license](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
-[![Windows](https://img.shields.io/badge/OS-Windows%2010%2F11-0e7490?style=flat-square)](#download)
-
-<img src="media/neon-demo.gif" width="840" alt="Neon voice assistant" />
+**[Download](#%EF%B8%8F-download)** · **[Features](#-features)** · **[Quick start](#-quick-start)** · **[MCP](#-use-neon-from-claude-cursor-and-other-ai-apps)** · **[Privacy](#-privacy-and-safety)** · **[Build](#%EF%B8%8F-build-from-source)** · **[Changelog](CHANGELOG.md)**
 
 </div>
 
-## Download
+---
 
-[![Download Neon for Windows](https://img.shields.io/badge/Download-Windows-125bcb?style=for-the-badge)](https://github.com/tushar46/neon/releases/latest/download/Neon-Windows-Setup.exe)
+Say **“Hey Neon”** and talk the way you normally talk: _“Naye tab mein YouTube kholo”_, _“Chrome aur Notepad side by side laga do”_, _“Review button par click karo”_. Neon looks at your screen, moves the mouse, clicks and types until the job is done, and asks you first before anything risky.
 
-[Windows portable ZIP](https://github.com/tushar46/neon/releases/latest/download/Neon-Windows-Portable.zip) · [All releases](https://github.com/tushar46/neon/releases) · [Experimental Mac build](https://github.com/tushar46/neon/releases/latest/download/Neon-Mac-AppleSilicon.dmg)
+<div align="center">
+<img src="media/screens/dashboard-dark.png" alt="Neon dashboard, dark theme" width="88%" />
+</div>
 
-<sub>Windows 10/11 x64. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm: **More info → Run anyway**.</sub>
+## ⬇️ Download
 
-## What Neon can do
+<div align="center">
 
-- **Wake word** — say **“Hey Neon”** (recognized locally by Windows speech, no audio leaves your PC until you wake it).
-- **Browse** — “Naye tab mein YouTube kholo.” → “Aadha page neeche scroll karo.”
-- **Point and click** — “Review button par mouse le jao.” → “Right wala.” → “Ab ispe click karo.”
-- **Take notes** — “Notepad kholo.” → “Type meeting at ten.”
-- **Arrange windows** — “Chrome aur Notepad side by side laga do.”
-- **Screenshots** — “Screenshot lo.” Saved to `Pictures/Neon`.
-- **Fast cloud speech (optional)** — add a Groq API key under Voice and Neon recognizes speech with Whisper Large v3 Turbo in the cloud, falling back to on-device speech if Groq is unreachable.
-- **Guide mode** — turn it on in Settings and Neon circles the right button, labels what to do and explains one step at a time, without clicking or typing anything.
-- **Overlay colours** — pick blue, cyan, pink, green or amber for Neon's on-screen marks.
-- **Routines and research** — save workflows (“run workflow …”) and run background research reports.
-- **Any model** — Claude (Opus 5.5, Sonnet 5.5, Haiku 5.5), Gemini Live, OpenAI (API and Realtime), OpenRouter, Vercel AI Gateway, DeepSeek, TrustedRouter, ChatGPT sign-in, Ollama, LM Studio, any OpenAI-compatible server, or an on-device model.
+[![Download Neon for Windows](https://img.shields.io/badge/Download%20Neon-Windows%20installer-6d5cff?style=for-the-badge&logo=windows)](https://github.com/tushar46/neon/releases/latest/download/Neon-Windows-Setup.exe)
+&nbsp;
+[![Portable ZIP](https://img.shields.io/badge/Portable-ZIP-334155?style=for-the-badge)](https://github.com/tushar46/neon/releases/latest/download/Neon-Windows-Portable.zip)
 
-**Ctrl + Space** toggles the floating bar. Double-tap **Space** starts a voice session. **Esc** stops the current task.
+</div>
 
-## Use Neon from Claude, Cursor and other AI apps (MCP)
+Windows 10 or 11, 64-bit. Neon updates itself when a new version is out. The installer isn't code-signed, so the first time Windows SmartScreen may ask you to confirm: **More info → Run anyway**.
 
-Neon is also an MCP server. In the dashboard open Connections, press **Copy MCP config**, paste it into your client's MCP settings (for Claude Desktop: Settings → Developer → Edit config) and replace the key placeholder with your Anthropic key. The client then gets three tools: `neon_run_task`, `neon_observe` and `neon_stop`. Clicks and typing that need approval still ask you on your own screen.
+## ✨ Features
 
-## Set up
+|                                    |                                                                                                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 🎙️ **Hey Neon wake word**          | Recognized on your PC by Windows speech. Nothing is sent anywhere until you wake it.                                                                                                             |
+| 🇮🇳 **Hindi, English and Hinglish** | Speak naturally, mix languages, use “right wala” and “thoda aur”.                                                                                                                                |
+| 🖱️ **Sees and acts**               | Opens apps and sites, clicks named buttons, types, scrolls and arranges windows.                                                                                                                 |
+| 🧠 **Your choice of AI**           | Claude (Opus, Sonnet, Haiku), Gemini Live, OpenAI and Realtime, OpenRouter, Vercel AI Gateway, DeepSeek, ChatGPT sign-in, Ollama, LM Studio, any OpenAI-compatible server or an on-device model. |
+| ⚡ **Fast**                        | Claude fast mode, fast cloud speech with Groq Whisper Large v3 Turbo, built-in local commands that skip the AI entirely, and speech recognition that starts while you pause.                     |
+| 🔁 **Never stuck**                 | A stalled, dropped or overloaded AI reply is retried automatically, and you can take over at any time by moving the mouse or pressing **Esc**.                                                   |
+| 🧭 **Guide mode**                  | Neon circles the right button and explains each step without clicking anything. Good for learning a new app.                                                                                     |
+| 🔌 **MCP server**                  | Claude Desktop, Claude Code, Cursor and other AI apps can hand Neon desktop tasks.                                                                                                               |
+| 🗂️ **Routines and research**       | Save workflows, schedule tasks and run background research reports.                                                                                                                              |
+| 🎨 **Premium design**              | Glass dashboard and floating bar in Light, Dark or Auto, with your choice of overlay colour.                                                                                                     |
 
-1. **Connections → Add API key → Choose model.**
-2. **Voice → Start AI voice after wake → Enable “Hey Neon”.**
-3. Pick your mic under **Voice → Audio input** and click **Test microphone**.
+<div align="center">
+<img src="media/screens/floating-bar.png" alt="Neon floating bar" width="520" />
+<br/><sub>The floating bar: <b>Ctrl + Space</b> to show or hide, double-tap <b>Space</b> to talk, <b>Esc</b> to stop.</sub>
+</div>
 
-| Option | Access | Get started |
-| --- | --- | --- |
-| Local commands | `Free · No key` | Try “Open Chrome” or “Scroll down”. |
-| Gemini | [Limited free tier](https://ai.google.dev/gemini-api/docs/pricing) | [Google AI Studio](https://aistudio.google.com/apikey) |
-| OpenRouter | [Selected `:free` models](https://openrouter.ai/docs/guides/routing/model-variants/free) | [OpenRouter keys](https://openrouter.ai/keys) |
-| OpenAI | [Paid API](https://openai.com/api/pricing/) | [OpenAI keys](https://platform.openai.com/api-keys) |
-| Claude (Anthropic) | [Paid API](https://claude.com/pricing#api) | [Claude Console keys](https://platform.claude.com/settings/keys) |
+## 🚀 Quick start
 
-## Privacy and safety
+1. **Install** Neon from the [download](#%EF%B8%8F-download) above.
+2. **Connect an AI:** **Connections → Add API key → Choose model.**
+3. **Turn on voice:** **Voice → Start AI voice after wake → Enable “Hey Neon”**, then pick your mic and press **Test microphone**.
+4. Say **“Hey Neon, Notepad kholo”**.
 
-- **Passwords never reach the AI.** Before any screenshot leaves your computer, Neon asks Windows for every password box in the window you're using and paints over it. This covers the desktop app, the command line and the MCP server.
+| AI                           | Cost                                                                              | Get a key                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Local commands               | Free, no key                                                                      | Try “Open Chrome” or “Scroll down”                               |
+| Gemini                       | [Free tier available](https://ai.google.dev/gemini-api/docs/pricing)              | [Google AI Studio](https://aistudio.google.com/apikey)           |
+| OpenRouter                   | [Some free models](https://openrouter.ai/docs/guides/routing/model-variants/free) | [OpenRouter keys](https://openrouter.ai/keys)                    |
+| OpenAI                       | [Paid API](https://openai.com/api/pricing/)                                       | [OpenAI keys](https://platform.openai.com/api-keys)              |
+| Claude                       | [Paid API](https://claude.com/pricing#api)                                        | [Claude Console keys](https://platform.claude.com/settings/keys) |
+| Groq (fast speech, optional) | [Free tier available](https://console.groq.com/docs/rate-limits)                  | [Groq keys](https://console.groq.com/keys)                       |
 
-- **Hard safety gate.** Neon never types commands that erase data or change your system (`rm -rf`, `format`, `del /s`, `Remove-Item -Recurse`, `diskpart`, `reg delete`, `shutdown`, download-and-run one-liners) and never types API or private keys, in any mode and with any model.
-- **Pay and permanent-delete buttons always ask**, even in hands-free mode (Pay now, Buy now, Place order, Checkout, Delete permanently, Empty Recycle Bin…).
-- **Neon asks before risky actions.** By default Neon asks before anything that would pay, send, delete, move or record something. You can switch to hands-free in **Connections → Approvals**.
-- **Your API key stays on your computer**, encrypted with Windows secure storage, and is only sent to the provider you chose.
-- **Screen and voice** go only to your chosen AI provider, and only while a session runs.
-- **No analytics.** Neon ships with usage analytics switched off and no tracking ID. See [ANALYTICS.md](ANALYTICS.md) if you want to plug in your own.
-- Press **Esc** at any time, or move the mouse, to take over.
+Tip: with Claude selected, **Settings → Speed → Fast** makes each step up to 2.5× quicker (it costs more per step).
 
-## Build from source
+<details>
+<summary><b>Light theme</b></summary>
+<br/>
+<img src="media/screens/dashboard-light.png" alt="Neon dashboard, light theme" width="88%" />
+</details>
+
+## 🔌 Use Neon from Claude, Cursor and other AI apps
+
+Neon is also an [MCP](https://modelcontextprotocol.io) server. In the dashboard open **Connections → Copy MCP config** and paste it into your AI app's MCP settings (Claude Desktop: **Settings → Developer → Edit config**). It looks like this:
+
+```json
+{
+  "mcpServers": {
+    "neon": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\neon\\Neon.exe",
+      "args": [
+        "C:\\Users\\you\\AppData\\Local\\Programs\\neon\\resources\\app.asar\\app\\headless\\mcp.js"
+      ],
+      "env": { "ELECTRON_RUN_AS_NODE": "1", "ANTHROPIC_API_KEY": "sk-ant-…" }
+    }
+  }
+}
+```
+
+| Tool            | What it does                                                    |
+| --------------- | --------------------------------------------------------------- |
+| `neon_run_task` | Do one desktop task described in plain words, then report back. |
+| `neon_observe`  | Return a screenshot of the screen as Neon sees it.              |
+| `neon_stop`     | Stop the running task.                                          |
+
+Clicks and typing that need approval still pop up a Yes/No box on your own screen, so the calling AI can never approve its own actions.
+
+## 🔒 Privacy and safety
+
+- **Passwords never reach the AI.** Before any screenshot leaves your PC, Neon finds every password box in the window you're using and paints over it. This covers the app, the command line and the MCP server.
+- **Hard safety gate.** Neon never types commands that erase data or change your system (`rm -rf`, `format`, `del /s`, `Remove-Item -Recurse`, `diskpart`, `reg delete`, `shutdown`, download-and-run one-liners) and never types API or private keys, with any model and in any mode.
+- **Money and permanent deletes always ask.** Pay, Buy now, Place order, Checkout, Delete permanently and Empty Recycle Bin need your OK, even in hands-free mode.
+- **Keys stay on your PC.** API keys are encrypted with Windows secure storage, sent only to the provider you chose, and blanked out of any error message.
+- **Screenshots, not recordings.** Neon sends still pictures to your chosen AI only while a task runs. Nothing is recorded unless you ask.
+- **No tracking.** Usage analytics are off and Neon ships without a tracking ID ([details](ANALYTICS.md)).
+- **You're always in control.** Move the mouse or press **Esc** to take over at any moment.
+
+## 🛠️ Build from source
 
 You need [Node.js 22.13+](https://nodejs.org/) and Git.
 
@@ -76,12 +125,42 @@ git clone https://github.com/tushar46/neon.git
 cd neon
 npm ci
 npm start                    # run Neon in development
-npm test                     # run the tests
+npm test                     # run the test suite
 npx electron-builder --win   # build the Windows installer into dist/
 ```
 
-Every push runs the tests and builds the Windows installer on a real Windows machine ([CI workflow](.github/workflows/ci.yml)). Pushing a version tag such as `v1.0.0` publishes a release ([release workflow](.github/workflows/release.yml)).
+Every push to `main` runs on a real Windows machine: the full test suite, the “Hey Neon” wake-word check, a live password-masking check, the installer build, a silent install, a launch check and an MCP check against the installed app. A new version number in `package.json` publishes a release automatically ([CI workflow](.github/workflows/ci.yml)).
 
-## Credits
+<details>
+<summary><b>Project layout</b></summary>
 
-Neon is built on the MIT-licensed [Jiwa](https://github.com/AryaBandhu/jiwa) (by Aryabandhu and Yashu Developer), which builds on [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and contributors. Neon's safety default is modelled on [Freefall](https://github.com/walidboulanouar/freefall). See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+| Path                                                                 | What's there                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `app/main.js`                                                        | Electron main process: sessions, voice, screen capture, actions |
+| `app/neon.html` · `neon-view.js` · `neon.css`                        | Dashboard                                                       |
+| `app/bar.*`                                                          | Floating bar                                                    |
+| `app/anthropic.js` · `gemini.js` · `openai.js` · `openrouter.js` · … | AI providers                                                    |
+| `app/commands.js`                                                    | Local commands and step validation                              |
+| `app/safety-gate.js` · `controls/guard.js`                           | Safety gate and approvals                                       |
+| `app/password-mask.js`                                               | Password masking                                                |
+| `app/headless/`                                                      | Command-line runner and MCP server                              |
+| `app/wake.ps1` · `wake.json`                                         | “Hey Neon” wake word                                            |
+| `test/`                                                              | Test suite (`node --test`)                                      |
+
+</details>
+
+## 🤝 Contributing
+
+Bug reports and ideas are welcome. Please use the [issue templates](https://github.com/tushar46/neon/issues/new/choose), and see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. For security issues, see [SECURITY.md](SECURITY.md).
+
+## 🙏 Credits
+
+Neon is built on the MIT-licensed [Jiwa](https://github.com/AryaBandhu/jiwa) (by Aryabandhu and Yashu Developer), which builds on [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and contributors. Parts of Neon's safety design are modelled on [Freefall](https://github.com/walidboulanouar/freefall). See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+
+<div align="center">
+
+<br/>
+
+**❤️ Vibe coded by [Tushar Kumar Sahu](https://github.com/tushar46)**
+
+</div>

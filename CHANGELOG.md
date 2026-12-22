@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to Neon. Each version links to its release with the Windows installer.
+
+## [1.6.0](https://github.com/tushar46/neon/releases/tag/v1.6.0) — faster and never stuck
+
+- **Claude Fast mode.** Settings → Speed → Fast (with Claude selected) turns on Claude's fast mode, which writes answers up to 2.5× faster, and uses low effort for each step, so routine clicks come back much sooner. It costs more per step. If fast mode is busy or not on your account, that step quietly runs at normal speed instead of failing.
+- **No more stuck steps.** If any AI provider stalls for a minute, drops the connection or is briefly overloaded (429, 5xx), Neon waits a moment and tries that step once more, showing "Still working…", instead of stopping the task. Refused redirects and bad addresses still stop at once.
+
+## [1.5.3](https://github.com/tushar46/neon/releases/tag/v1.5.3)
+
+- The "❤️ Vibe coded by Tushar Kumar Sahu" credit now opens github.com/tushar46, which anyone can see.
+- White-label pass: everything a user can see (installer, app name, windows, tray, setup, dashboard, alerts, file properties, update source) says Neon. The remaining upstream names were removed from the app code; the MIT license notices in LICENSE and NOTICE.md stay, as the license requires.
+
+## [1.5.2](https://github.com/tushar46/neon/releases/tag/v1.5.2)
+
+- The "❤️ Vibe coded by Tushar Kumar Sahu" credit is now centered at the bottom of the dashboard.
+- Code signing is ready: once the repository has the secrets WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD, every installer is signed automatically, and CI reports the signature.
+
+## [1.5.1](https://github.com/tushar46/neon/releases/tag/v1.5.1)
+
+- The "❤️ Vibe coded by Tushar Kumar Sahu" credit now sits directly on the dashboard footer, with no border or background, so it blends into the page. Hovering adds a soft pink glow.
+
+## [1.5.0](https://github.com/tushar46/neon/releases/tag/v1.5.0) — passwords stay private
+
+- **Passwords never reach the AI.** Before any screenshot leaves your computer, Neon asks Windows UI Automation for every password box in the window you're using and paints over it. It works in browsers, desktop apps and Windows sign-in style dialogs, and it covers every path a picture can take: the floating bar and voice sessions, live screen sharing, zoomed crops, the command line and the MCP server.
+- If Windows is slow to answer, Neon reuses the last answer from the past few seconds instead of sending an unchecked picture.
+- Checked on Windows in CI with a real window and a typed password: Neon finds the box and the picture it would send is blanked there.
+- **Maker credit.** The dashboard footer now shows "❤️ Vibe coded by Tushar Kumar Sahu" in the Unbounded font with a pink-to-cyan shimmer; clicking it opens github.com/tushar46/neon.
+
+## [1.4.0](https://github.com/tushar46/neon/releases/tag/v1.4.0) — Neon everywhere, premium look
+
+- **Neon is now an MCP server.** Claude Desktop, Claude Code, Cursor or any MCP client can hand Neon desktop tasks with three tools: `neon_run_task`, `neon_observe` (screenshot) and `neon_stop`. Dashboard → Connections → "Use Neon from Claude, Cursor and other AI apps" → Copy MCP config, then paste it into your client's MCP settings and add your Anthropic (or OpenRouter) key. Steps that need approval still pop up a Yes/No box on your own screen, so the calling AI can never approve its own clicks.
+- **Claude in the command line.** `neon-cli` and the MCP server pick up `ANTHROPIC_API_KEY` and use Claude Opus 5.5 by default.
+- **Keys never leak.** Any API key, token, password in a URL or Authorization header that a provider echoes back in an error is replaced with `[redacted]` before Neon shows, logs or returns it.
+- **Premium redesign.** A new deep-space dashboard with an aurora background, frosted-glass cards, the cyan → blue → violet Neon gradient on the logo, buttons, progress bars and focus rings, and a glowing orb behind the voice wave. The floating bar gets a gradient edge, a glowing logo and a gradient microphone button. Light, Dark and Auto themes are all restyled.
+
+## [1.3.0](https://github.com/tushar46/neon/releases/tag/v1.3.0) — speed
+
+- **Fast cloud speech (optional).** Dashboard → Voice → Fast cloud speech: paste a Groq API key (gsk_…) and Neon turns your voice into text with Whisper Large v3 Turbo in the cloud, usually much faster than on-device speech on an ordinary PC. Hindi, English and Hinglish work as before. If Groq is unreachable, Neon falls back to local speech automatically. Remove the key at any time to keep speech on your computer.
+- **Faster Claude steps.** Claude requests now use prompt caching, so every step after the first in a task starts answering sooner and costs less.
+- Neon already starts recognizing while you pause and shows your words as you speak; those keep working with both local and cloud speech.
+
+## [1.2.0](https://github.com/tushar46/neon/releases/tag/v1.2.0)
+
+- **Guide mode.** Settings → Guide mode. Neon circles the control to use, labels what to do and explains one step at a time. It never clicks, types or presses keys while Guide mode is on, with any model.
+- **Overlay colours.** Settings → Overlay color: blue, cyan, pink, green or amber for every mark Neon draws on screen.
+- Everything from v1.1.0 (Claude support, hard safety gate) is included.
+
+## [1.1.0](https://github.com/tushar46/neon/releases/tag/v1.1.0)
+
+- **Claude support.** Add an Anthropic API key under Connections and choose Claude Opus 5.5 (default), Sonnet 5.5 or Haiku 5.5, or browse every Claude model. Uses the official Anthropic SDK, with automatic fallback if a request is declined.
+- **Hard safety gate.** Neon refuses to type commands that erase data or change your system (rm -rf, format, del /s, Remove-Item -Recurse, diskpart, reg delete, shutdown, download-and-run one-liners) and never types API or private keys. This applies in every mode and with every model.
+- **Pay and permanent-delete buttons always ask**, even in hands-free mode.
+- Every other provider (Gemini, OpenRouter, OpenAI, Vercel, DeepSeek, TrustedRouter, Ollama, LM Studio, OpenAI-compatible) works as before.
+
+## [1.0.0](https://github.com/tushar46/neon/releases/tag/v1.0.0)
+
+First Neon release.
+
+- “Hey Neon” wake word on Windows, recognized locally.
+- Voice and typed commands in Hindi, English and Hinglish.
+- Opens apps and sites, clicks named buttons, types, scrolls, arranges windows, takes screenshots (saved to Pictures/Neon).
+- Works with Gemini Live, OpenAI, OpenRouter, Vercel AI Gateway, DeepSeek, TrustedRouter, ChatGPT sign-in, Ollama, LM Studio and OpenAI-compatible servers.
+- Asks before actions that pay, send, delete, move or record something (switch to hands-free in Connections → Approvals).
+- No usage analytics.
