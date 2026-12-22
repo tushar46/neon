@@ -221,10 +221,12 @@ const pages = {
         browsable.includes(prefs.provider) ||
         ["custom", "ollama"].includes(prefs.provider)) &&
         section("models", tr("More models"), ""),
-      chat &&
+      (chat || prefs.provider === "anthropic") &&
         row(
           tr("Speed"),
-          tr("Fast uses more of your plan"),
+          chat
+            ? tr("Fast uses more of your plan")
+            : tr("Fast mode answers up to 2.5× sooner and costs more."),
           segments(
             tr("Speed"),
             [

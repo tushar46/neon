@@ -82,7 +82,9 @@ function toMessages(list) {
   return { system: system.join("\n").trim(), messages };
 }
 
-function toParams(body) {
+// Fast: Claude's fast mode (up to 2.5x quicker output) at low effort, so each
+// step comes back sooner. Normal: standard speed at medium effort.
+function toParams(body, fast = false) {
   const { system, messages } = toMessages(body.messages);
   const tools = (body.tools ?? []).map(({ function: fn }) => ({
     name: fn.name,
@@ -94,7 +96,8 @@ function toParams(body) {
     max_tokens: 16000,
     ...(system ? { system } : {}),
     messages,
-    output_config: { effort },
+    output_config: { effort: fast ? "low" : effort },
+    ...(fast ? { speed: "fast" } : {}),
     // Each step resends the same system prompt, tools and earlier turns.
     cache_control: { type: "ephemeral" },
     betas,
@@ -146,16 +149,36 @@ class Claude extends WhisperGateway {
 
   constructor(key, options, request = fetch) {
     const sdk = client(key, request);
+    // Set after super(); read when each request runs.
+    let self;
     // The shared loop calls this.request(endpoint, init) with a
     // chat-completions body. Answer it through the SDK instead.
     // Anything else (the local speech server) still goes over plain fetch.
     const viaSdk = async (endpoint, init) => {
       if (endpoint !== Claude.endpoint) return request(endpoint, init);
-      const params = toParams(JSON.parse(init.body));
+      const fast = ["priority", "ultrafast"].includes(self?.speed);
+      const params = toParams(JSON.parse(init.body), fast);
       try {
-        const response = await sdk.beta.messages.create(params, {
-          signal: init.signal,
-        });
+        let response;
+        try {
+          response = await sdk.beta.messages.create(params, {
+            signal: init.signal,
+          });
+        } catch (error) {
+          // Fast mode has its own rate limit and may not be on every
+          // account. Then this step runs at standard speed instead.
+          if (
+            !fast ||
+            !(error instanceof APIError) ||
+            ![400, 403, 429].includes(error.status) ||
+            init.signal?.aborted
+          )
+            throw error;
+          const { speed, ...standard } = params;
+          response = await sdk.beta.messages.create(standard, {
+            signal: init.signal,
+          });
+        }
         const message = toChoice(response);
         return json(200, {
           choices: [
@@ -173,6 +196,7 @@ class Claude extends WhisperGateway {
       }
     };
     super(null, options, viaSdk);
+    self = this;
   }
 }
 
