@@ -20,6 +20,22 @@ const transient = (e) =>
   /ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|EAI_AGAIN|UND_ERR_SOCKET|UND_ERR_CONNECT_TIMEOUT|other side closed/i.test(
     [e?.code, e?.cause?.code, e?.cause?.message].filter(Boolean).join(" "),
   );
+// A rate limit usually clears within seconds. Wait as long as the server
+// asks (Retry-After, or Google's retryDelay), up to 30 seconds, a few times.
+// A daily quota doesn't clear by waiting, so it fails at once and says so.
+async function rateLimit(res) {
+  let body = "";
+  try {
+    body = await res.text();
+  } catch {}
+  const daily = /PerDay|per day|daily/i.test(body);
+  const header = Number(res.headers?.get?.("retry-after"));
+  const delay = body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+  const seconds = delay ? Number(delay[1]) : header > 0 ? header : 2;
+  return { daily, wait: Math.min(30, Math.max(1, seconds)) * 1000 };
+}
+const maxRateRetries = 3;
+
 const pause = (ms, signal) =>
   new Promise((resolve) => {
     if (signal.aborted) return resolve(false);
@@ -186,7 +202,7 @@ class ChatCompletions {
         this.status("Thinking…");
         // A request that stalls or hits a passing server error is tried once
         // more, so a task doesn't stop on one slow or failed reply.
-        let res, requestSignal;
+        let res, requestSignal, limited, waits = 0;
         for (let attempt = 0; ; attempt++) {
           requestSignal = AbortSignal.any([
             turn.signal,
@@ -211,14 +227,31 @@ class ChatCompletions {
             this.status("Still working…");
             continue;
           }
+          if (res.status === 429) {
+            limited = await rateLimit(res);
+            if (limited.daily || waits >= maxRateRetries) break;
+            waits++;
+            this.status(
+              label + " is busy. Trying again in " +
+                Math.round(limited.wait / 1000) + "s…",
+            );
+            if (!(await pause(limited.wait, turn.signal))) return;
+            this.status("Still working…");
+            continue;
+          }
           if (!res.ok && !attempt && retryStatus.has(res.status)) {
-            if (!(await pause(res.status === 429 ? 1500 : 700, turn.signal)))
-              return;
+            if (!(await pause(700, turn.signal))) return;
             this.status("Still working…");
             continue;
           }
           break;
         }
+        if (limited?.daily && res.status === 429)
+          throw Error(
+            label +
+              " daily quota is used up. It resets tomorrow, or add billing to your " +
+              label + " account. You can also switch to another AI.",
+          );
         if (!res.ok)
           throw Error(
             {
