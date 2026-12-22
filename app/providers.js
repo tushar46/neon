@@ -93,6 +93,29 @@ function availableKey(config, env = process.env) {
     "anthropic",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
+// When one AI hits its limit, the next saved one carries on. Services that
+// share a key share a limit, so they never stand in for each other.
+const backups = [
+  "google",
+  "openrouter",
+  "openai",
+  "anthropic",
+  "deepseek",
+  "vercel",
+  "trustedrouter",
+  "custom",
+];
+function fallbackProvider(current, config, env = process.env, tried = []) {
+  const spent = new Set([current, ...tried].map((id) => slots[id] || id));
+  return (
+    backups.find((id) => {
+      if (spent.has(slots[id])) return false;
+      if (id === "custom")
+        return !!config.customBaseUrl && !!config[slots.custom];
+      return !!(env[variables[id]] || config[slots[id]]);
+    }) || null
+  );
+}
 function modelSettings(config, env = process.env) {
   return {
     ...defaults,
@@ -305,6 +328,7 @@ module.exports = {
   sharesControls,
   takeProviderEnvironment,
   availableKey,
+  fallbackProvider,
   modelSettings,
   credentials,
   readKey,

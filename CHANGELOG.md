@@ -2,6 +2,12 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.8.0](https://github.com/tushar46/neon/releases/tag/v1.8.0) — auto-switch and background typing
+
+- When an AI hits a rate limit, a used-up quota or runs out of credit, Neon switches to another saved AI and carries on with the task. AIs that share a key never stand in for each other.
+- Background mode now also fills empty text boxes through Windows UI Automation, without the keyboard. Password boxes and boxes with text in them are still typed normally.
+- CI fills a real text box in the background, Hindi text included.
+
 ## [1.7.0](https://github.com/tushar46/neon/releases/tag/v1.7.0) — background mode
 
 - New **Background mode** (dashboard → Voice → Smart mouse card, off by default): Neon presses buttons, checkboxes, tabs, menu and list items through Windows UI Automation without touching your mouse, so you can keep using it while Neon works. Anything Windows can't press gets a quick normal click and the pointer jumps straight back. Typing still pauses Neon.

@@ -6,6 +6,11 @@ const { spawn: nodeSpawn } = require("node:child_process");
 // panes and windows always get a normal click instead, as does anything
 // disabled, off screen or not exactly under the point. The action runs on its
 // own thread so a dialog it opens can't stall Neon.
+//
+// Background typing fills the focused text box through its Value pattern, in
+// one go, without the keyboard. Only an editable, non-password Edit that is
+// empty or fully selected qualifies, so the text never lands in the wrong
+// place. Anything else is typed the usual way.
 const press = String.raw`
 $ErrorActionPreference = 'Stop'
 try {
@@ -68,6 +73,46 @@ public static class NeonPress {
     }
     return "none";
   }
+  public static string Fill(string text) {
+    AutomationElement e;
+    try { e = AutomationElement.FocusedElement; } catch { return "none"; }
+    if (e == null) return "none";
+    try {
+      var c = e.Current;
+      if (c.ControlType != ControlType.Edit || c.IsPassword || !c.IsEnabled) return "none";
+      object p;
+      if (!e.TryGetCurrentPattern(ValuePattern.Pattern, out p)) return "none";
+      var v = (ValuePattern)p;
+      if (v.Current.IsReadOnly) return "none";
+      string before = v.Current.Value ?? "";
+      if (before.Length > 0 && !AllSelected(e, before)) return "none";
+      var t = new Thread(() => { try { v.SetValue(text); } catch {} });
+      t.IsBackground = true;
+      t.Start();
+      t.Join(700);
+      string after = v.Current.Value ?? "";
+      // The box ignored us (some pages put their own text back). Type instead.
+      if (after == before && text.Length > 0) return "none";
+      ToEnd(e);
+      return "set\t" + (c.Name ?? "").Replace("\t", " ").Replace("\n", " ");
+    } catch { return "none"; }
+  }
+  static bool AllSelected(AutomationElement e, string value) {
+    object p;
+    if (!e.TryGetCurrentPattern(TextPattern.Pattern, out p)) return false;
+    var ranges = ((TextPattern)p).GetSelection();
+    return ranges.Length == 1 && ranges[0].GetText(-1) == value;
+  }
+  // Put the caret after the new text, so what is typed next follows it.
+  static void ToEnd(AutomationElement e) {
+    try {
+      object p;
+      if (!e.TryGetCurrentPattern(TextPattern.Pattern, out p)) return;
+      var r = ((TextPattern)p).DocumentRange;
+      r.MoveEndpointByRange(System.Windows.Automation.Text.TextPatternRangeEndpoint.Start, r, System.Windows.Automation.Text.TextPatternRangeEndpoint.End);
+      r.Select();
+    } catch {}
+  }
 }
 '@
 [void][NeonPress]::SetProcessDPIAware()
@@ -79,8 +124,14 @@ public static class NeonPress {
 while ($true) {
   $line = [Console]::In.ReadLine()
   if ($null -eq $line) { break }
-  $parts = $line.Split(' ')
-  try { $answer = [NeonPress]::At([double]$parts[0], [double]$parts[1]) } catch { $answer = 'none' }
+  try {
+    if ($line.StartsWith('T ')) {
+      $answer = [NeonPress]::Fill([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(2))))
+    } else {
+      $parts = $line.Split(' ')
+      $answer = [NeonPress]::At([double]$parts[0], [double]$parts[1])
+    }
+  } catch { $answer = 'none' }
   [Console]::Out.WriteLine($answer)
 }
 `;
@@ -123,7 +174,7 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (text) => {
       buffer += text;
-      for (let i; (i = buffer.indexOf("\n")) >= 0; ) {
+      for (let i; (i = buffer.indexOf("\n")) >= 0;) {
         const line = buffer.slice(0, i).replace(/\r$/, "");
         buffer = buffer.slice(i + 1);
         if (!ready) {
@@ -159,30 +210,22 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
     // Resolves { how, name } when the control was pressed, null when it
     // wasn't (use a normal click), and throws when the press may have been
     // sent but Windows never answered.
-    async press(point, signal) {
-      if (!child) start();
-      if (!ready || signal?.aborted) return null;
-      let timer;
-      const answer = await Promise.race([
-        new Promise((resolve) => {
-          waiting.push(resolve);
-          child.stdin.write(Math.round(point.x) + " " + Math.round(point.y) + "\n");
-        }),
-        new Promise((resolve) => {
-          timer = setTimeout(() => resolve(undefined), timeout);
-        }),
-      ]);
-      clearTimeout(timer);
-      if (answer === undefined) {
-        // The helper may still act. Start a fresh one for the next press.
-        child?.kill();
-        child = null;
-        ready = false;
-        throw Error("The background click did not answer.");
-      }
-      if (answer === "none") return null;
-      const [how, name = ""] = answer.split("\t");
-      return { how, name };
+    press(point, signal) {
+      return ask(
+        Math.round(point.x) + " " + Math.round(point.y),
+        signal,
+        "The background click did not answer.",
+      );
+    },
+    // Resolves { how: "set", name } when the focused text box now holds the
+    // text, null when it should be typed with the keyboard instead.
+    fill(text, signal) {
+      if (/[\r\n\t]/.test(text)) return Promise.resolve(null);
+      return ask(
+        "T " + Buffer.from(text, "utf8").toString("base64"),
+        signal,
+        "The background typing did not answer.",
+      );
     },
     close() {
       child?.kill();
@@ -190,6 +233,31 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
       ready = false;
     },
   };
+  async function ask(line, signal, silence) {
+    if (!child) start();
+    if (!ready || signal?.aborted) return null;
+    let timer;
+    const answer = await Promise.race([
+      new Promise((resolve) => {
+        waiting.push(resolve);
+        child.stdin.write(line + "\n");
+      }),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(undefined), timeout);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (answer === undefined) {
+      // The helper may still act. Start a fresh one for the next press.
+      child?.kill();
+      child = null;
+      ready = false;
+      throw Error(silence);
+    }
+    if (answer === "none") return null;
+    const [how, name = ""] = answer.split("\t");
+    return { how, name };
+  }
 }
 
 module.exports = { createBackgroundClicker, press };

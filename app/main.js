@@ -68,8 +68,7 @@ const passwords =
 const { createBackgroundClicker } = require("./background-click");
 const backgroundClicks =
   process.platform === "win32" ? createBackgroundClicker() : null;
-const background = () =>
-  !!backgroundClicks && config?.backgroundMode === true;
+const background = () => !!backgroundClicks && config?.backgroundMode === true;
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const { Claude, anthropicModels } = require("./anthropic");
@@ -102,6 +101,7 @@ const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
 const {
   takeProviderEnvironment,
   availableKey,
+  fallbackProvider,
   modelSettings,
   credentials,
   readKey,
@@ -113,7 +113,7 @@ const {
 } = require("./providers");
 const { setOption } = require("./options");
 const { checkKey, inspectServer } = require("./connections");
-const { trouble, unanswered, unsure } = require("./trouble");
+const { trouble, unanswered, unsure, kind: troubleKind } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
 const { Hotkey, labels } = require("./hotkey");
 const { watchDoubleSpace } = require("./double-space");
@@ -239,8 +239,11 @@ const tr = (text, values) =>
 const neon = require("./neon");
 let hub;
 let visibility;
+// A backup AI stands in after the chosen one hits its limit, until the
+// person changes their AI or keys, or Neon restarts.
+let standIn = null;
 const provider = () =>
-  config.provider || availableKey(config, providerEnv) || "chatgpt";
+  standIn || config.provider || availableKey(config, providerEnv) || "chatgpt";
 let auth;
 let chatAudioModels;
 function rememberModels(models) {
@@ -766,6 +769,12 @@ async function checkForUpdates() {
 }
 function write(next) {
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  if (
+    standIn &&
+    (next.provider !== config.provider ||
+      Object.values(slots).some((slot) => next[slot] !== config[slot]))
+  )
+    standIn = null;
   config = next;
 }
 // The text of a setting's window never decides more than that setting.
@@ -1343,7 +1352,41 @@ function stop(message = "") {
   presence?.setToolTip("Neon");
   globalShortcut.unregister("Escape");
   ui("reset");
-  if (message) problem(message);
+  if (message && !switchAfterLimit(message)) problem(message);
+}
+// Which AIs this request already tried, so a switch never goes round in circles.
+let switched = { request: "", tried: [] };
+function switchAfterLimit(message) {
+  if (config.autoSwitch === false || !request) return false;
+  const from = provider();
+  const original = originals.get(message) || message;
+  if (troubleKind(original, from) !== "limit") return false;
+  // The carry-on request after a switch is still the same task.
+  if (!switched.request || !request.endsWith(switched.request))
+    switched = { request, tried: [] };
+  switched.tried.push(from);
+  const next = fallbackProvider(from, config, providerEnv, switched.tried);
+  if (!next) return false;
+  standIn = next;
+  const task = request;
+  const carry = acted;
+  const note = tr("{from} hit its limit. Switched to {to}.", {
+    from: serviceName(from),
+    to: serviceName(next),
+  });
+  const token = epoch;
+  setImmediate(() => status(note));
+  // Long enough to read the note before the new AI starts.
+  setTimeout(() => {
+    if (token !== epoch || busy) return;
+    run(
+      carry
+        ? "Carry on with this request. Part of it may already be done, so look at the screen first: " +
+            task
+        : task,
+    );
+  });
+  return true;
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
@@ -3080,20 +3123,29 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             await delay(250);
           },
         });
-      else if (a === "type" && process.platform === "win32")
-        await ownKeys(() =>
-          typeWindowsText(
-            s.text,
-            driver,
-            checkKeys,
-            (ms) => {
-              if (!localOnly && token === epoch) live?.typingPause?.(ms);
-              return delay(ms);
-            },
-            target,
-          ),
-        );
-      else if (a === "type") {
+      else if (a === "type" && process.platform === "win32") {
+        // Background mode fills an empty text box in one go, without the
+        // keyboard, so the person can keep typing elsewhere.
+        await checkKeys();
+        const filled =
+          background() && backgroundClicks?.ready
+            ? await backgroundClicks.fill(s.text, signal)
+            : null;
+        if (token !== epoch) throw Error("Cancelled");
+        if (!filled)
+          await ownKeys(() =>
+            typeWindowsText(
+              s.text,
+              driver,
+              checkKeys,
+              (ms) => {
+                if (!localOnly && token === epoch) live?.typingPause?.(ms);
+                return delay(ms);
+              },
+              target,
+            ),
+          );
+      } else if (a === "type") {
         for (const chunk of linux && !driver.gnome
           ? [s.text]
           : s.text.match(/.{1,60}/gsu)) {

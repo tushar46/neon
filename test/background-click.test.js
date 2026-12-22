@@ -63,10 +63,50 @@ test("a press that never answers is treated as maybe sent", async () => {
 });
 
 test("only plain controls are pressed, never text boxes, pages or windows", () => {
-  for (const type of ["Window", "Pane", "Document", "Edit", "Custom", "TitleBar"])
+  for (const type of [
+    "Window",
+    "Pane",
+    "Document",
+    "Edit",
+    "Custom",
+    "TitleBar",
+  ])
     assert.match(press, new RegExp("ControlType\\." + type));
   assert.match(press, /IsEnabled/);
   assert.match(press, /IsOffscreen/);
   assert.match(press, /BoundingRectangle\.Contains\(point\)/);
   assert.match(press, /t\.Join\(700\)/);
+});
+
+test("background typing sends the text intact and reports a filled box", async () => {
+  const { spawn, written } = fake(["set\tSearch", "none"]);
+  const clicker = createBackgroundClicker({ spawn });
+  clicker.warm();
+  await settle();
+  const text = "Hello Neon नमस्ते 👋";
+  assert.deepEqual(await clicker.fill(text), { how: "set", name: "Search" });
+  assert.equal(
+    Buffer.from(written[0].slice(2).trim(), "base64").toString("utf8"),
+    text,
+  );
+  assert.match(written[0], /^T [A-Za-z0-9+/=]+\n$/);
+  // A box that already holds other text is typed with the keyboard.
+  assert.equal(await clicker.fill("more"), null);
+});
+
+test("text with a new line or tab is always typed with the keyboard", async () => {
+  const { spawn, written } = fake(["set\tx"]);
+  const clicker = createBackgroundClicker({ spawn });
+  clicker.warm();
+  await settle();
+  assert.equal(await clicker.fill("line one\nline two"), null);
+  assert.equal(await clicker.fill("a\tb"), null);
+  assert.deepEqual(written, []);
+});
+
+test("the helper fills only editable, non-password text boxes it can check", () => {
+  assert.match(press, /IsPassword/);
+  assert.match(press, /IsReadOnly/);
+  assert.match(press, /ControlType\.Edit/);
+  assert.match(press, /AllSelected/);
 });
