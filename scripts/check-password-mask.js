@@ -42,8 +42,30 @@ $timer = New-Object System.Windows.Forms.Timer; $timer.Interval = 60000; $timer.
   }
   scanner.close();
   console.log("password boxes:", JSON.stringify(rects));
-  if (!rects.length)
+  if (!rects.length) {
+    // Say why: which window is in front, and what UI Automation sees.
+    const { finder } = require("../app/password-mask");
+    const probe =
+      finder.replace("catch {}", "catch { Write-Output ('error: ' + $_) }") +
+      String.raw`
+Add-Type -Namespace Diag -Name T -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);'
+$h=[NeonMask.Win]::GetForegroundWindow(); $sb=New-Object System.Text.StringBuilder 256; [void][Diag.T]::GetWindowText($h,$sb,256)
+Write-Output ('foreground: ' + $h + ' ' + $sb.ToString())
+$r = & $NeonSecrets
+Write-Output ('found: ' + ($r | ConvertTo-Json -Compress))`;
+    try {
+      console.log(
+        execFileSync("powershell.exe", [
+          "-NoProfile",
+          "-Command",
+          probe,
+        ]).toString(),
+      );
+    } catch (e) {
+      console.log(String(e.stdout), String(e.stderr));
+    }
     throw Error("Neon found no password box in the foreground window.");
+  }
   const box = rects[0];
   // Crop the middle of the box the way the headless capture does, then read
   // its centre pixel: it must be the mask colour, not white field or dots.
