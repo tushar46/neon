@@ -59,6 +59,14 @@ const script = (name) =>
     .join(__dirname, name)
     .replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
 const windows = process.platform === "win32";
+// Hey Neon listens with Windows' own English speech recognizer.
+function wakeFailure(reason) {
+  if (reason === "NORECOGNIZER")
+    return "Hey Neon needs Windows English speech. Open Settings › Time & language › Language & region, add English (United States) and include Speech recognition, then turn Hey Neon on again.";
+  if (reason === "NOMIC")
+    return "Hey Neon found no microphone. Connect one, set it as the default input in Settings › System › Sound, then turn Hey Neon on again.";
+  return "Hey Neon stopped. Check that microphone access is on for desktop apps in Settings › Privacy & security › Microphone.";
+}
 // The offline lab test needs the developer's Python environment.
 const labPython = path.resolve(__dirname, "../../.neon-env/Scripts/python.exe");
 function start(adapter) {
@@ -125,13 +133,12 @@ function start(adapter) {
     ));
     wakeState = "starting";
     notify("wake", "Starting local speech recognition");
+    // The listener names why it stopped, when it knows.
+    let reason;
     const failed = () => {
       if (listener === child) {
         disableWake();
-        notify(
-          "error",
-          "Check microphone permission and Windows English (US) speech.",
-        );
+        notify("error", wakeFailure(reason));
       }
     };
     child.on("error", failed);
@@ -147,7 +154,11 @@ function start(adapter) {
             cloud ? "Say Hey Neon to start AI voice" : "Say Hey Neon to wake",
           );
         };
-        if (line === "READY") {
+        if (line === "NORECOGNIZER" || line === "NOMIC") {
+          reason = line;
+          return;
+        }
+        if (line === "READY" || line.startsWith("READY ")) {
           standby();
           return;
         }
@@ -764,6 +775,7 @@ function start(adapter) {
 }
 module.exports = {
   start,
+  wakeFailure,
   translateCommand,
   search,
   splitCommand,

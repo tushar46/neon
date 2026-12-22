@@ -2,6 +2,13 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.6.3](https://github.com/tushar46/neon/releases/tag/v1.6.3) — keyboard first
+
+- The AI now prefers standard keyboard shortcuts over hunting for buttons: fewer steps, fewer screenshots, faster tasks.
+- About 60 new instant commands that run with no AI round trip: save, undo, redo, copy, cut, paste, print, refresh, full screen, new window, incognito, downloads, history, rename, and on Windows show desktop, minimize all, Task Manager, File Explorer, Settings, clipboard history, emoji, snip and snap.
+- Function keys F1–F12 (except F4, so nothing closes a window by shortcut).
+- Hey Neon says exactly why it can't start (no microphone, or no English speech recognizer) and works with any installed English recognizer, not only US English.
+
 ## [1.6.2](https://github.com/tushar46/neon/releases/tag/v1.6.2) — Neon knows who it is
 
 - Ask "who are you", "what can you do" or "who made you" and Neon answers as itself: a voice-first AI desktop assistant, vibe coded by Tushar Kumar Sahu. Works with every AI provider.

@@ -62,6 +62,9 @@ const symbols = {
   "/": "slash",
   "[": "bracketleft",
   "]": "bracketright",
+  ...Object.fromEntries(
+    Array.from({ length: 12 }, (_, i) => ["f" + (i + 1), "F" + (i + 1)]),
+  ),
 };
 const modifiers = {
   ctrl: "ctrl",

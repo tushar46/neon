@@ -25,6 +25,9 @@ const symbols = {
   shift: 0xffe1,
   alt: 0xffe9,
   meta: 0xffeb,
+  ...Object.fromEntries(
+    Array.from({ length: 12 }, (_, i) => ["f" + (i + 1), 0xffbe + i]),
+  ),
 };
 
 function isGnomeWayland(env) {

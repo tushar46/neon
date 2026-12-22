@@ -131,7 +131,7 @@ test("Chinese arrow commands send one key only for an exact request", () => {
 });
 
 test("model shortcuts are checked before any step in the batch runs", () => {
-  for (const text of ["f5", "shift", "alt+", "a+b", "ctrl+--help", "__proto__"])
+  for (const text of ["f13", "shift", "alt+", "a+b", "ctrl+--help", "__proto__"])
     assert.throws(
       () =>
         validate([
@@ -192,7 +192,7 @@ test("normalizeShortcut keeps every component, leaving empty ones invalid", () =
     ["a+b", "a+b"],
   ])
     assert.equal(normalizeShortcut(value), normalized, value);
-  for (const text of ["f5", "shift", "ctrl+--help", "__proto__", "plus"])
+  for (const text of ["f13", "shift", "ctrl+--help", "__proto__", "plus"])
     assert.throws(
       () => validate([{ action: "press", text }]),
       /Unsupported shortcut/,
@@ -222,7 +222,7 @@ test("press commands accept key aliases and stay strict about non-chords", () =>
     validate([step]);
     chord(step.text);
   }
-  for (const input of ["press enter then click", "press shift", "press f5"])
+  for (const input of ["press enter then click", "press shift", "press f13"])
     assert.equal(local(input), undefined, input);
 });
 test("malformed plus spellings are rejected by local, validate and batches", () => {
@@ -495,4 +495,29 @@ test("open still rejects web addresses and anything unlisted", () => {
       /Unsupported app/,
       text,
     );
+});
+
+test("everyday edits run instantly as shortcuts, with no AI round trip", () => {
+  const { shortcut } = require("../app/shortcuts");
+  const press = (text) => ({ action: "press", text });
+  assert.deepEqual(shortcut("save", "win32"), press("primary+s"));
+  assert.deepEqual(shortcut("undo", "win32"), press("primary+z"));
+  assert.deepEqual(shortcut("paste it", "win32"), press("primary+v"));
+  assert.deepEqual(shortcut("cut", "win32"), press("primary+x"));
+  assert.deepEqual(shortcut("refresh the page", "win32"), press("f5"));
+  assert.deepEqual(shortcut("rename this file", "win32"), press("f2"));
+  assert.deepEqual(shortcut("show desktop", "win32"), press("meta+d"));
+  assert.deepEqual(
+    shortcut("open task manager", "win32"),
+    press("ctrl+shift+escape"),
+  );
+  // Windows desktop chords stay Windows-only.
+  assert.equal(shortcut("show desktop", "darwin"), undefined);
+});
+
+test("function keys pass validation and every key maps on each driver", () => {
+  const { validate } = require("../app/commands");
+  for (const text of ["f1", "f5", "F11", "alt+f12", "shift+f10"])
+    assert.doesNotThrow(() => validate([{ action: "press", text }]));
+  assert.throws(() => validate([{ action: "press", text: "f13" }]));
 });

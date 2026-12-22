@@ -1,8 +1,15 @@
 param([switch]$TestAudio)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Speech
-$culture=[Globalization.CultureInfo]::GetCultureInfo('en-US')
-$engine=[System.Speech.Recognition.SpeechRecognitionEngine]::new($culture)
+# The wake words are English. Use US English when Windows has it, otherwise
+# any installed English recognizer (en-IN, en-GB...), so a PC set to another
+# English never loses Hey Neon. Say why on stdout when it can't start.
+$installed=@([System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers())
+$pick=$installed | Where-Object {$_.Culture.Name -eq 'en-US'} | Select-Object -First 1
+if(-not $pick){$pick=$installed | Where-Object {$_.Culture.TwoLetterISOLanguageName -eq 'en'} | Select-Object -First 1}
+if(-not $pick){[Console]::WriteLine('NORECOGNIZER');exit 3}
+$culture=$pick.Culture
+$engine=[System.Speech.Recognition.SpeechRecognitionEngine]::new($pick)
 $spec=Get-Content -Raw (Join-Path $PSScriptRoot 'wake.json') | ConvertFrom-Json
 $phrases=[Collections.Generic.List[string]]::new()
 foreach($prefix in $spec.wake){$phrases.Add($prefix)}
@@ -34,8 +41,8 @@ try {
    $voice.Dispose()
    exit
  }
- $engine.SetInputToDefaultAudioDevice()
- [Console]::WriteLine('READY')
+ try {$engine.SetInputToDefaultAudioDevice()} catch {[Console]::WriteLine('NOMIC');exit 4}
+ [Console]::WriteLine('READY '+$culture.Name)
  while($true){
    $r=$engine.Recognize([TimeSpan]::FromSeconds(5))
    # Sure enough to act at 0.85. Between 0.76 and 0.85 Neon only asks again.

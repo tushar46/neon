@@ -381,7 +381,7 @@ test("unsupported app or shortcut asks for clarification without disconnecting o
       desktopCall(
         "bad",
         { action: "click", x: 40, y: 20 },
-        { action: "press", text: "f12" },
+        { action: "press", text: "f13" },
       ),
     ],
   });
