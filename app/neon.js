@@ -59,7 +59,7 @@ const script = (name) =>
     .join(__dirname, name)
     .replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
 const windows = process.platform === "win32";
-// The offline Freefall test needs the developer's Python environment.
+// The offline lab test needs the developer's Python environment.
 const labPython = path.resolve(__dirname, "../../.neon-env/Scripts/python.exe");
 function start(adapter) {
   const { nativeTheme } = require("electron");
@@ -564,7 +564,7 @@ function start(adapter) {
     if (op === "state") return state();
     // The maker credit. Only this fixed address ever opens from here.
     if (op === "credit" && w.isFocused()) {
-      await shell.openExternal("https://github.com/tushar46/neon");
+      await shell.openExternal("https://github.com/tushar46");
       return;
     }
     if (windows && w.isFocused() && ["micPrivacy", "micSound"].includes(op)) {

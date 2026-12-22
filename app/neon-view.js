@@ -263,7 +263,7 @@ function paint(d) {
       matters: "Sensitive actions",
     }[d.review] || "Settings");
   $("hands").hidden = d.review !== "never";
-  // Hey Neon and local dictation use Windows speech; the Freefall test needs
+  // Hey Neon and local dictation use Windows speech; the lab test needs
   // the developer's Python environment.
   for (const el of all("[data-windows]")) el.hidden = d.windows === false;
   $("demo").hidden = !d.lab;

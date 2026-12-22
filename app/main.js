@@ -609,7 +609,7 @@ const guard = new Guard({
   patchMatches: comparePatch,
 });
 // Neon asks before actions that pay, send, delete, move or record something,
-// unless someone chose hands-free in Settings (safety default from Freefall).
+// unless someone chose hands-free in Settings.
 function reviewMode() {
   return config.reviewMode || "matters";
 }

@@ -42,7 +42,7 @@ async function read(source, query, signal, request) {
     redirect: "error",
     credentials: "omit",
     headers: {
-      "User-Agent": "NeonDesktop/0.9 (https://github.com/tushar46/neon)",
+      "User-Agent": "NeonDesktop/1.5 (https://github.com/tushar46/neon)",
     },
   });
   if (!res.ok) throw Error("Source unavailable");
