@@ -58,6 +58,12 @@ const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
 const { redact } = require("./redact");
+const { createPasswordScanner, within } = require("./password-mask");
+// Windows only: password boxes are painted over before a frame is sent.
+const passwords =
+  process.platform === "win32" && !process.env.NEON_SHOW_PASSWORDS
+    ? createPasswordScanner()
+    : null;
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const { Claude, anthropicModels } = require("./anthropic");
@@ -1499,6 +1505,11 @@ async function grab(kind, arg) {
       img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
     return "data:image/jpeg;base64," + img.toJPEG(78).toString("base64");
   }
+  // Find password boxes first, so none can reach the picture that leaves.
+  const hide =
+    passwords && (kind === "frame" || kind === "crop")
+      ? within(await passwords.scan(), kind === "crop" ? arg : undefined)
+      : [];
   return new Promise((resolve, reject) => {
     const id = ++requestId;
     const timer = setTimeout(
@@ -1511,7 +1522,13 @@ async function grab(kind, arg) {
       if (error) reject(Error(error));
       else resolve(value);
     });
-    ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
+    ui("media", {
+      id,
+      kind,
+      arg,
+      fresh: driver.gnome && kind === "record",
+      hide,
+    });
   });
 }
 function mark(s) {
@@ -4224,6 +4241,8 @@ else
       config.rememberChats === true,
     );
     applyCloudSpeech();
+    // Compile the password finder now, so the first frame isn't slowed.
+    passwords?.warm();
     try {
       if (!waylandOnly) metrics.start(config.analytics);
     } catch {
@@ -4686,6 +4705,7 @@ else
   });
 app.on("before-quit", () => metrics.end());
 app.on("will-quit", () => {
+  passwords?.close();
   tabReader?.stop();
   cleanup();
   globalShortcut.unregisterAll();

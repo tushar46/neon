@@ -57,6 +57,8 @@ Neon is also an MCP server. In the dashboard open Connections, press **Copy MCP 
 
 ## Privacy and safety
 
+- **Passwords never reach the AI.** Before any screenshot leaves your computer, Neon asks Windows for every password box in the window you're using and paints over it. This covers the desktop app, the command line and the MCP server.
+
 - **Hard safety gate.** Neon never types commands that erase data or change your system (`rm -rf`, `format`, `del /s`, `Remove-Item -Recurse`, `diskpart`, `reg delete`, `shutdown`, download-and-run one-liners) and never types API or private keys, in any mode and with any model.
 - **Pay and permanent-delete buttons always ask**, even in hands-free mode (Pay now, Buy now, Place order, Checkout, Delete permanently, Empty Recycle Bin…).
 - **Neon asks before risky actions.** By default Neon asks before anything that would pay, send, delete, move or record something. You can switch to hands-free in **Connections → Approvals**.
