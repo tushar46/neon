@@ -562,6 +562,11 @@ function start(adapter) {
     )
       return;
     if (op === "state") return state();
+    // The maker credit. Only this fixed address ever opens from here.
+    if (op === "credit" && w.isFocused()) {
+      await shell.openExternal("https://github.com/tushar46/neon");
+      return;
+    }
     if (windows && w.isFocused() && ["micPrivacy", "micSound"].includes(op)) {
       await shell.openExternal(
         op === "micPrivacy"
