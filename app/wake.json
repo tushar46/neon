@@ -19,58 +19,82 @@
   "ok neon",
   "ok nee on",
   "ok neeon",
-  "ok nion"
+  "ok nion",
+  "suno neon",
+  "neon suno",
+  "namaste neon",
+  "arre neon"
  ],
  "commands": {
   "open notepad": [
    "open notepad",
-   "notepad kholo"
+   "notepad kholo",
+   "notepad khol do",
+   "notepad open karo"
   ],
   "open calculator": [
    "open calculator",
    "calculator kholo",
-   "calculator khol do"
+   "calculator khol do",
+   "calculator open karo"
   ],
   "open youtube": [
    "open youtube",
    "youtube kholo",
-   "youtube khol do"
+   "youtube khol do",
+   "youtube open karo",
+   "youtube chalao"
   ],
   "youtube search": [
    "youtube search",
    "search youtube",
    "youtube search karo",
-   "youtube search kar do"
+   "youtube search kar do",
+   "youtube par search karo"
   ],
   "open chrome": [
    "open chrome",
-   "chrome kholo"
+   "chrome kholo",
+   "chrome khol do",
+   "chrome open karo"
   ],
   "scroll down": [
    "scroll down",
-   "neeche karo"
+   "neeche karo",
+   "neeche scroll karo",
+   "niche karo",
+   "neeche jao"
   ],
   "scroll up": [
    "scroll up",
-   "upar karo"
+   "upar karo",
+   "upar scroll karo",
+   "upar jao"
   ],
   "show numbers": [
    "show numbers",
-   "numbers dikhao"
+   "numbers dikhao",
+   "number dikhao"
   ],
   "help": [
    "what can you do",
    "help",
-   "tum kya kar sakte ho"
+   "tum kya kar sakte ho",
+   "kya kar sakte ho",
+   "madad karo"
   ],
   "sleep": [
    "go to sleep",
-   "sleep mode"
+   "sleep mode",
+   "so jao",
+   "sleep karo"
   ],
   "stop": [
    "stop",
    "stop listening",
-   "ruko"
+   "ruko",
+   "ruk jao",
+   "band karo"
   ]
  }
 }

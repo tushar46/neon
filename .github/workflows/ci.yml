@@ -30,6 +30,17 @@ jobs:
           # Any configured "Hey Neon" spelling (neon, nee on, neeon, nion) counts as the wake phrase.
           if (-not ($out -match '(?m)^hey neon => hey (neon|nee on|neeon|nion) 0\.(8[5-9]|9)')) { throw 'Hey Neon was not recognized' }
           if (-not ($out -match '(?m)^hey neon open notepad => hey \S+( on)? open notepad ')) { throw 'Hey Neon + command was not recognized' }
+      - name: Wake word picks a speech engine on any PC
+        shell: pwsh
+        run: |
+          $desktop = powershell -NoProfile -ExecutionPolicy Bypass -File app/wake.ps1 -Probe
+          "auto: $desktop"
+          if (-not ($desktop -match '^ENGINE desktop en-')) { throw "The classic English recognizer was not picked: $desktop" }
+          # The newer Windows speech may have no language on a server. It must
+          # still answer cleanly, never with a PowerShell error.
+          $winrt = powershell -NoProfile -ExecutionPolicy Bypass -File app/wake.ps1 -Probe -Engine winrt 2>&1
+          "winrt: $winrt"
+          if (-not ($winrt -match '^(ENGINE winrt (en|hi)-\S+|NORECOGNIZER)$')) { throw "The Windows speech fallback failed: $winrt" }
       - name: Password boxes are hidden from screenshots
         run: node scripts/check-password-mask.js
       - name: Background mode presses controls without the mouse

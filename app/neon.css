@@ -646,7 +646,8 @@ label {
 .jobState {
   text-transform: capitalize;
 }
-#tasks h1 {
+#tasks h1,
+#guide h1 {
   margin-bottom: 6px;
 }
 .workPanel {
@@ -679,7 +680,9 @@ label {
   flex: 2;
 }
 #tasks p,
-#tasks small {
+#tasks small,
+#guide p,
+#guide li {
   display: block;
   color: var(--muted);
   margin: 6px 0;
@@ -1124,4 +1127,29 @@ footer {
   #credit b {
     animation: none;
   }
+}
+
+#guide .examples {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+#guide ul {
+  list-style: disc;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+#guide li::marker {
+  color: var(--accent);
+}
+.guideLink {
+  color: var(--muted);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guideLink:hover {
+  color: var(--accent);
 }

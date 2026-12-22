@@ -2,6 +2,14 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.9.0](https://github.com/tushar46/neon/releases/tag/v1.9.0) — Hey Neon on more PCs, Hinglish, Guide
+
+- New Guide tab: everything Neon can do, with tap-to-try examples, including Hindi and Hinglish.
+- Hey Neon prefers the PC's own English recognizer and falls back to the newer Windows speech (English, then Hindi) on PCs without the classic one. Clear messages for speech privacy, microphone access and missing speech packs.
+- "Hey Neon" alone wakes at a slightly lower confidence; commands still need a clear match.
+- New Hinglish wake words and commands.
+- CI checks both speech engines start cleanly.
+
 ## [1.8.0](https://github.com/tushar46/neon/releases/tag/v1.8.0) — auto-switch and background typing
 
 - When an AI hits a rate limit, a used-up quota or runs out of credit, Neon switches to another saved AI and carries on with the task. AIs that share a key never stand in for each other.

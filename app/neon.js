@@ -62,7 +62,11 @@ const windows = process.platform === "win32";
 // Hey Neon listens with Windows' own English speech recognizer.
 function wakeFailure(reason) {
   if (reason === "NORECOGNIZER")
-    return "Hey Neon needs Windows English speech. Open Settings › Time & language › Language & region, add English (United States) and include Speech recognition, then turn Hey Neon on again.";
+    return "Hey Neon needs Windows English speech. Open Settings › Time & language › Language & region, add English (India) or English (United States) and include Speech recognition, then turn Hey Neon on again.";
+  if (reason === "PRIVACY")
+    return "Hey Neon needs Windows speech turned on. Open Settings › Privacy & security › Speech, turn on Online speech recognition, then turn Hey Neon on again.";
+  if (reason === "NOACCESS")
+    return "Windows is blocking the microphone. Open Settings › Privacy & security › Microphone, turn on microphone access for desktop apps, then turn Hey Neon on again.";
   if (reason === "NOMIC")
     return "Hey Neon found no microphone. Connect one, set it as the default input in Settings › System › Sound, then turn Hey Neon on again.";
   return "Hey Neon stopped. Check that microphone access is on for desktop apps in Settings › Privacy & security › Microphone.";
@@ -154,7 +158,7 @@ function start(adapter) {
             cloud ? "Say Hey Neon to start AI voice" : "Say Hey Neon to wake",
           );
         };
-        if (line === "NORECOGNIZER" || line === "NOMIC") {
+        if (["NORECOGNIZER", "NOMIC", "PRIVACY", "NOACCESS"].includes(line)) {
           reason = line;
           return;
         }
@@ -194,7 +198,7 @@ function start(adapter) {
         if (cmd === "help") {
           notify(
             "wake",
-            "Try open Notepad, open Chrome, open calculator, scroll down or show numbers.",
+            "Try open Notepad, Chrome kholo, open calculator, neeche jao or show numbers.",
           );
           return;
         }

@@ -38,7 +38,8 @@
         ><button data-tab="tasks">
           <i data-icon="tasks"></i>Tasks
           <span id="taskCount" hidden></span></button
-        ><button data-tab="history"><i data-icon="clock"></i>Activity</button>
+        ><button data-tab="history"><i data-icon="clock"></i>Activity</button
+        ><button data-tab="guide"><i data-icon="spark"></i>Guide</button>
       </nav>
       <div class="push"></div>
       <button id="barToggle" data-op="bar" aria-pressed="false">
@@ -134,14 +135,11 @@
           <button class="wake" data-start data-windows>
             Enable “Hey Neon”
           </button>
+          <button class="guideLink" data-tab="guide">What can Neon do?</button>
         </div>
         <footer>
           <button data-op="bar">Floating bar <kbd id="hotkey"></kbd></button
-          ><button
-            id="credit"
-            data-op="credit"
-            title="github.com/tushar46"
-          >
+          ><button id="credit" data-op="credit" title="github.com/tushar46">
             <span class="heart" aria-hidden="true">❤️</span> Vibe coded by
             <b>Tushar Kumar Sahu</b></button
           ><button data-tab="history" id="latest">View activity</button>
@@ -207,11 +205,11 @@
             >
             <p>
               Neon presses buttons, checkboxes, tabs and menu items through
-              Windows without touching your mouse, and fills empty text boxes
-              in one go without your keyboard, so you can keep working while
-              it does. Anything Windows can't press gets a quick normal click,
-              and the pointer jumps straight back. Typing on your keyboard
-              still pauses Neon.
+              Windows without touching your mouse, and fills empty text boxes in
+              one go without your keyboard, so you can keep working while it
+              does. Anything Windows can't press gets a quick normal click, and
+              the pointer jumps straight back. Typing on your keyboard still
+              pauses Neon.
             </p>
           </div>
         </article>
@@ -230,10 +228,9 @@
         <article data-windows>
           <h3>Hey Neon</h3>
           <p>
-            Windows listens locally in English. Say “Hey Neon” or “Hi
-            Neon”. A soft chime means Neon heard you. With AI voice, just talk
-            after the chime; Neon listens for Hey Neon again when the session
-            ends.
+            Windows listens locally in English. Say “Hey Neon” or “Hi Neon”. A
+            soft chime means Neon heard you. With AI voice, just talk after the
+            chime; Neon listens for Hey Neon again when the session ends.
           </p>
           <select id="mode" aria-label="Wake action">
             <option value="local">Local commands</option>
@@ -471,6 +468,140 @@
             <button id="saveFact">Save</button>
           </div>
           <div id="savedFacts"></div>
+        </div>
+      </section>
+      <section hidden id="guide">
+        <h1>What can Neon do?</h1>
+        <p>
+          Tap an example to put it in the box on Home, then press Send. Or say
+          “Hey Neon” and speak it, or press your floating bar shortcut.
+        </p>
+        <div class="workPanel">
+          <h3>Instant commands</h3>
+          <p>These run at once on your PC, with no AI and no waiting.</p>
+          <div class="examples">
+            <button data-text="save">Save</button>
+            <button data-text="undo">Undo</button>
+            <button data-text="copy">Copy</button>
+            <button data-text="paste">Paste</button>
+            <button data-text="refresh">Refresh</button>
+            <button data-text="full screen">Full screen</button>
+            <button data-text="new tab">New tab</button>
+            <button data-text="next tab">Next tab</button>
+            <button data-text="go back">Go back</button>
+            <button data-text="zoom in">Zoom in</button>
+            <button data-text="scroll down">Scroll down</button>
+            <button data-text="save a screenshot">Save a screenshot</button>
+          </div>
+        </div>
+        <div class="workPanel">
+          <h3>Windows shortcuts</h3>
+          <p>Neon presses the right Windows keys for you.</p>
+          <div class="examples">
+            <button data-text="show desktop">Show desktop</button>
+            <button data-text="minimize all">Minimize all</button>
+            <button data-text="task manager">Task manager</button>
+            <button data-text="clipboard history">Clipboard history</button>
+            <button data-text="snip">Snip</button>
+            <button data-text="snap left">Snap left</button>
+            <button data-text="snap right">Snap right</button>
+            <button data-text="maximize this window">
+              Maximize this window
+            </button>
+            <button data-text="open file explorer">Open file explorer</button>
+            <button data-text="open windows settings">
+              Open Windows settings
+            </button>
+          </div>
+        </div>
+        <div class="workPanel">
+          <h3>Open apps, sites and layouts</h3>
+          <p>Any app or website by name, or two side by side.</p>
+          <div class="examples">
+            <button data-text="open chrome">Open Chrome</button>
+            <button data-text="open youtube">Open YouTube</button>
+            <button data-text="open notepad">Open Notepad</button>
+            <button data-text="Open Gmail and Maps side by side">
+              Gmail and Maps side by side
+            </button>
+            <button data-text="undo layout">Undo the layout</button>
+          </div>
+        </div>
+        <div class="workPanel">
+          <h3>Hindi and Hinglish</h3>
+          <p>Speak or type the way you talk. These work too.</p>
+          <div class="examples">
+            <button data-text="Notepad kholo">Notepad kholo</button>
+            <button data-text="Chrome kholo">Chrome kholo</button>
+            <button data-text="neeche scroll karo">Neeche scroll karo</button>
+            <button data-text="upar scroll karo">Upar scroll karo</button>
+            <button data-text="screenshot lo">Screenshot lo</button>
+            <button data-text="video pause karo">Video pause karo</button>
+            <button data-text="new tab kholo">New tab kholo</button>
+            <button data-text="YouTube par AI tutorials search karo">
+              YouTube par search karo
+            </button>
+          </div>
+        </div>
+        <div class="workPanel">
+          <h3>Tasks your AI does for you</h3>
+          <p>
+            Neon looks at your screen and clicks, types and uses shortcuts step
+            by step until it's done.
+          </p>
+          <div class="examples">
+            <button
+              data-text="Search YouTube for lo-fi music and play the first video"
+            >
+              Play lo-fi on YouTube
+            </button>
+            <button
+              data-text="Write a polite leave request email in Gmail for tomorrow"
+            >
+              Write an email
+            </button>
+            <button data-text="Summarize what is on my screen in three points">
+              Explain my screen
+            </button>
+            <button data-text="Fill this form with my details">
+              Fill a form
+            </button>
+            <button
+              data-text="Find the cheapest flight from Delhi to Mumbai next Friday"
+            >
+              Find flights
+            </button>
+            <button data-text="Turn on dark mode in Windows settings">
+              Dark mode
+            </button>
+            <button data-text="Put Chrome on the left and VS Code on the right">
+              Two apps side by side
+            </button>
+            <button
+              data-text="Research the best budget laptops this year and save a summary in Notepad"
+            >
+              Research for later
+            </button>
+          </div>
+        </div>
+        <div class="workPanel">
+          <h3>Good to know</h3>
+          <ul>
+            <li>Press Esc to stop Neon at any time.</li>
+            <li>
+              Moving your mouse pauses Neon. Turn on Background mode under Voice
+              to keep working while Neon clicks and types.
+            </li>
+            <li>
+              If your AI hits its limit, Neon switches to another AI you saved a
+              key for and carries on.
+            </li>
+            <li>
+              Save routines like “Work mode” under Tasks and say their name to
+              run them.
+            </li>
+            <li>Password boxes are hidden from every screenshot Neon takes.</li>
+          </ul>
         </div>
       </section>
       <section hidden id="history">

@@ -13,6 +13,8 @@ const { spawn: nodeSpawn } = require("node:child_process");
 // place. Anything else is typed the usual way.
 const press = String.raw`
 $ErrorActionPreference = 'Stop'
+# Control names can be in any language. Node reads UTF-8.
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 try {
 # Use the installed .NET Framework's WPF assemblies directly. A name-only
 # Add-Type can spend its whole start searching for a module.

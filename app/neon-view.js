@@ -10,6 +10,7 @@ const icons = {
   settings:
     "M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
   arrow: "M12 20V4M5 11l7-7 7 7",
+  spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM19 3v4M17 5h4",
 };
 for (const i of all("[data-icon]"))
   i.innerHTML =
@@ -451,6 +452,7 @@ for (const b of all("[data-theme]"))
   b.onclick = () => action("theme", b.dataset.theme);
 for (const b of all("[data-text]"))
   b.onclick = () => {
+    tab("home");
     $("prompt").value = b.dataset.text;
     $("prompt").focus();
   };
