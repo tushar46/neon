@@ -10,6 +10,30 @@ const {
   correctedLaunch,
 } = require("./commands");
 
+// Passing failures worth one more try: timeouts, dropped connections and
+// overloaded or briefly unavailable servers.
+const retryStatus = new Set([408, 409, 425, 429, 500, 502, 503, 504, 529]);
+// Never a refused redirect or a bad address: only a request that timed out
+// or whose connection dropped.
+const transient = (e) =>
+  e?.name === "TimeoutError" ||
+  /ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|EAI_AGAIN|UND_ERR_SOCKET|UND_ERR_CONNECT_TIMEOUT|other side closed/i.test(
+    [e?.code, e?.cause?.code, e?.cause?.message].filter(Boolean).join(" "),
+  );
+const pause = (ms, signal) =>
+  new Promise((resolve) => {
+    if (signal.aborted) return resolve(false);
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve(true);
+    }, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener("abort", stop, { once: true });
+  });
+
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
 function desktopAsText(content) {
@@ -160,23 +184,41 @@ class ChatCompletions {
           messages.push({ role: "user", content });
         }
         this.status("Thinking…");
-        const requestSignal = AbortSignal.any([
-          turn.signal,
-          AbortSignal.timeout(90000),
-        ]);
-        const res = await this.request(endpoint, {
-          method: "POST",
-          redirect: "error",
-          signal: requestSignal,
-          headers: {
-            ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
-            "Content-Type": "application/json",
-            ...this.constructor.headers,
-          },
-          body: JSON.stringify(this.payload(messages, dialogue)),
-        }).catch((e) => {
-          throw Error(this.failure(e));
-        });
+        // A request that stalls or hits a passing server error is tried once
+        // more, so a task doesn't stop on one slow or failed reply.
+        let res, requestSignal;
+        for (let attempt = 0; ; attempt++) {
+          requestSignal = AbortSignal.any([
+            turn.signal,
+            AbortSignal.timeout(attempt ? 90000 : 60000),
+          ]);
+          try {
+            res = await this.request(endpoint, {
+              method: "POST",
+              redirect: "error",
+              signal: requestSignal,
+              headers: {
+                ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
+                "Content-Type": "application/json",
+                ...this.constructor.headers,
+              },
+              body: JSON.stringify(this.payload(messages, dialogue)),
+            });
+          } catch (e) {
+            if (turn.signal.aborted) return;
+            if (attempt || !transient(e)) throw Error(this.failure(e));
+            if (!(await pause(700, turn.signal))) return;
+            this.status("Still working…");
+            continue;
+          }
+          if (!res.ok && !attempt && retryStatus.has(res.status)) {
+            if (!(await pause(res.status === 429 ? 1500 : 700, turn.signal)))
+              return;
+            this.status("Still working…");
+            continue;
+          }
+          break;
+        }
         if (!res.ok)
           throw Error(
             {

@@ -180,7 +180,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
         ? prefs.localVoice
         : !!config.localVoice,
     speed:
-      id === "chatgpt"
+      id === "chatgpt" || id === "anthropic"
         ? ["priority", "ultrafast"].includes(prefs.speed)
           ? prefs.speed
           : ""

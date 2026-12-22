@@ -276,3 +276,70 @@ test("Anthropic keys only go to the Anthropic connection", () => {
   assert.equal(saved.provider, "anthropic");
   assert.ok(saved.anthropicSecret);
 });
+
+test("Fast speed asks for fast mode at low effort and falls back to standard", async () => {
+  assert.equal(toParams(body).speed, undefined);
+  assert.equal(toParams(body).output_config.effort, "medium");
+  assert.equal(toParams(body, true).speed, "fast");
+  assert.equal(toParams(body, true).output_config.effort, "low");
+  const sent = [];
+  const ok = {
+    id: "msg_1",
+    type: "message",
+    role: "assistant",
+    model: "claude-opus-5-5",
+    stop_reason: "end_turn",
+    content: [{ type: "text", text: "Done" }],
+    usage: { input_tokens: 1, output_tokens: 1 },
+  };
+  const claude = new Claude(
+    "sk-ant-test",
+    { ...callbacks, speed: "priority" },
+    async (url, init) => {
+      const json = JSON.parse(init.body);
+      sent.push(json);
+      return json.speed
+        ? reply(429, {
+            type: "error",
+            error: { type: "rate_limit_error", message: "fast limit" },
+          })
+        : reply(200, ok);
+    },
+  );
+  const res = await claude.request("anthropic:messages", {
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(res.ok, true);
+  assert.equal(sent[0].speed, "fast");
+  assert.equal(sent.at(-1).speed, undefined);
+  claude.close();
+});
+
+test("a stalled or overloaded step is tried once more before the task stops", async () => {
+  const { CustomGateway } = require("../app/vercel");
+  let calls = 0;
+  const events = [];
+  const gateway = new CustomGateway(
+    "k",
+    {
+      ...callbacks,
+      baseUrl: "http://127.0.0.1:9/v1",
+      model: "m",
+      preferences: "",
+      done: (text) => events.push(text),
+      error: (text) => events.push({ error: text }),
+    },
+    async () => {
+      calls++;
+      return calls === 1
+        ? new Response("busy", { status: 503 })
+        : Response.json({
+            choices: [{ message: { role: "assistant", content: "Done" } }],
+          });
+    },
+  );
+  await gateway.ask("What is on screen?");
+  assert.equal(calls, 2);
+  assert.deepEqual(events, ["Done"]);
+});
