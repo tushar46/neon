@@ -1,7 +1,7 @@
 // Password fields never reach the AI. Before a screenshot leaves this computer,
 // Neon asks Windows UI Automation for every password box in the foreground
-// window and paints over it. UI Automation reports IsPassword for native,
-// WPF, UWP and browser password inputs alike.
+// window and paints over it: UI Automation reports browser, WPF and UWP
+// password inputs, and the ES_PASSWORD window style marks classic ones.
 const { spawn: nodeSpawn } = require("node:child_process");
 const { win32: path } = require("node:path");
 
@@ -13,13 +13,54 @@ $wpf = [IO.Path]::Combine([Runtime.InteropServices.RuntimeEnvironment]::GetRunti
 foreach ($lib in 'WindowsBase', 'UIAutomationTypes', 'UIAutomationClient') {
   [void][Reflection.Assembly]::LoadFrom([IO.Path]::Combine($wpf, $lib + '.dll'))
 }
-Add-Type -Namespace NeonMask -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'
+# Classic Win32 and WinForms password boxes are found by their window style;
+# managed UI Automation sees them only as plain panes.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace NeonMask {
+  public static class Win {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
+    delegate bool EnumProc(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc f, IntPtr p);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int l, t, r, b; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    public static List<int[]> Classic(IntPtr top) {
+      var found = new List<int[]>();
+      if (top == IntPtr.Zero) return found;
+      EnumChildWindows(top, (h, p) => {
+        if (found.Count >= 32) return false;
+        var name = new StringBuilder(128);
+        GetClassName(h, name, 128);
+        // ES_PASSWORD on an edit control.
+        if (name.ToString().ToUpperInvariant().Contains("EDIT") && IsWindowVisible(h) && (GetWindowLong(h, -16) & 0x20) != 0) {
+          RECT r;
+          if (GetWindowRect(h, out r) && r.r > r.l && r.b > r.t) found.Add(new int[] { r.l, r.t, r.r - r.l, r.b - r.t });
+        }
+        return true;
+      }, IntPtr.Zero);
+      return found;
+    }
+  }
+}
+'@
 [void][NeonMask.Win]::SetProcessDPIAware()
 # Some providers don't answer an IsPassword search, so fetch edit boxes and
 # check each one.
 $NeonEdit = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
 $NeonSecrets = {
   $found = @()
+  try {
+    $handle = [NeonMask.Win]::GetForegroundWindow()
+    foreach ($r in [NeonMask.Win]::Classic($handle)) { $found += ,@($r[0], $r[1], $r[2], $r[3]) }
+  } catch {}
   try {
     $handle = [NeonMask.Win]::GetForegroundWindow()
     if ($handle -ne [IntPtr]::Zero) {
