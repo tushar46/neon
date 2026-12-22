@@ -2,6 +2,11 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.6.1](https://github.com/tushar46/neon/releases/tag/v1.6.1) — rides out rate limits
+
+- Waits out "too many requests" from any provider (as long as it asks, up to 30 s, three times) instead of stopping.
+- Says plainly when a free-tier daily quota is used up.
+
 ## [1.6.0](https://github.com/tushar46/neon/releases/tag/v1.6.0) — faster and never stuck
 
 - **Claude Fast mode.** Settings → Speed → Fast (with Claude selected) turns on Claude's fast mode, which writes answers up to 2.5× faster, and uses low effort for each step, so routine clicks come back much sooner. It costs more per step. If fast mode is busy or not on your account, that step quietly runs at normal speed instead of failing.
