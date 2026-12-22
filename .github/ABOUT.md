@@ -1,9 +1,15 @@
 # Neon on GitHub
 
+Paste these into the repository's **About** box (the gear icon on the repo page).
+
 ## Description
 
-Just say “Hey Neon.” A voice assistant for Windows: open apps, click buttons and arrange windows by voice in Hindi, English or Hinglish.
+🎙️ Neon: the AI voice assistant that runs your Windows PC in Hindi, English or Hinglish. Claude, Gemini, OpenAI, OpenRouter · MCP server · passwords stay private.
+
+## Website
+
+https://github.com/tushar46/neon/releases/latest
 
 ## Topics
 
-`neon` `voice-assistant` `desktop-automation` `voice-control` `computer-use` `ai-agent` `hinglish` `hindi` `windows` `electron`
+`voice-assistant` `ai-agent` `computer-use` `desktop-automation` `windows` `electron` `hindi` `hinglish` `mcp-server` `claude` `gemini` `openai` `speech-recognition` `neon`
