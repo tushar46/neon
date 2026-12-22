@@ -110,3 +110,15 @@ test("the helper fills only editable, non-password text boxes it can check", () 
   assert.match(press, /ControlType\.Edit/);
   assert.match(press, /AllSelected/);
 });
+
+test("the ad check presses only YouTube's Skip button, in the window in front", async () => {
+  const { spawn, written } = fake(["skipped\tSkip", "none"]);
+  const clicker = createBackgroundClicker({ spawn });
+  clicker.warm();
+  await settle();
+  assert.deepEqual(await clicker.skipAd(), { how: "skipped", name: "Skip" });
+  assert.equal(await clicker.skipAd(), null);
+  assert.deepEqual(written, ["S\n", "S\n"]);
+  assert.match(press, /IndexOf\("YouTube"/);
+  assert.match(press, /ControlType\.Button/);
+});

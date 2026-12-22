@@ -14,6 +14,7 @@ const {
   ClipboardItem,
   nativeImage,
   shell,
+  net,
 } = require("electron");
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
@@ -217,9 +218,11 @@ function rememberLaunch(name) {
 }
 const studio = new Studio();
 const choice = new (require("./control-choice").ControlChoice)();
+const mediaControl = require("./media");
 const desktopRequest = (text) =>
   choice.match(text) ||
   studio.parse(text) ||
+  (process.platform === "win32" && mediaControl.mediaRequest(text)) ||
   studio.prefer(planRequest(text) || basicDesktop(text), text);
 let planProgress,
   pendingPlan,
@@ -1741,6 +1744,7 @@ async function performDesktop(task) {
   const token = epoch;
   if (!choice.accept(task))
     return "That selection expired. Which control should I use?";
+  if (task.kind === "media") return performMedia(task);
   if (task.kind === "studio") {
     memoryInput = "";
     pendingPlan = null;
@@ -2036,6 +2040,151 @@ async function act(steps, localOnly = false, expectedWindow) {
 }
 // A workflow resolves names as the desktop changes. Keep ownership of the
 // desktop and the expected pointer for the entire sequence, including waits.
+// Windows' own media controls and main volume, through app/media.ps1.
+function mediaHelper(args) {
+  const { SystemRoot = "C:\\Windows" } = process.env;
+  const file = path
+    .join(__dirname, "media.ps1")
+    .replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
+  return new Promise((resolve) => {
+    require("node:child_process").execFile(
+      path.join(
+        SystemRoot,
+        "System32",
+        "WindowsPowerShell",
+        "v1.0",
+        "powershell.exe",
+      ),
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        file,
+        ...args,
+      ],
+      { windowsHide: true, timeout: 12000 },
+      (error, stdout) =>
+        resolve(
+          String(stdout || "")
+            .trim()
+            .split(/\r?\n/)
+            .pop() || "",
+        ),
+    );
+  });
+}
+// The top YouTube result for a song or video, played straight away.
+async function playOnYouTube(query) {
+  const search =
+    "https://www.youtube.com/results?search_query=" +
+    encodeURIComponent(query.toWellFormed());
+  let url = search;
+  try {
+    const res = await net.fetch(search, {
+      headers: { "Accept-Language": "en-US,en;q=0.9" },
+      signal: AbortSignal.timeout(6000),
+    });
+    const id = res.ok && mediaControl.firstVideo(await res.text());
+    if (id) url = "https://www.youtube.com/watch?v=" + id;
+  } catch {}
+  const reused = await reusePage(url).catch(() => false);
+  if (!reused) {
+    try {
+      await new Promise((ok, fail) => {
+        const child = require("node:child_process").spawn(
+          neon.chrome(),
+          ["--new-tab", url],
+          { detached: true, stdio: "ignore" },
+        );
+        child.once("error", fail);
+        child.once("spawn", () => {
+          child.unref();
+          ok();
+        });
+      });
+    } catch {
+      await shell.openExternal(url);
+    }
+  }
+  rememberAction(`Played ${query} on YouTube`);
+  watchAds();
+  return url !== search;
+}
+async function performMedia(task) {
+  acted = true;
+  activity("media " + task.op);
+  if (task.op === "song") {
+    const played = await playOnYouTube(task.query);
+    return played
+      ? `Playing “${task.query}” on YouTube`
+      : `Opened YouTube results for “${task.query}”`;
+  }
+  if (task.op === "volume") {
+    const args = ["-Do", "volume"];
+    if (task.set != null) args.push("-Set", String(task.set));
+    if (task.change) args.push("-Change", String(task.change));
+    if (task.mute != null) args.push("-Mute", task.mute ? "on" : "off");
+    const out = await mediaHelper(args);
+    const m = /^VOLUME (\d+) MUTED (\w+)/.exec(out);
+    if (!m) return "Windows didn't let Neon change the volume.";
+    return m[2] === "True" ? "Sound muted" : `Volume ${m[1]}%`;
+  }
+  if (task.op === "play" || task.op === "pause") {
+    const out = await mediaHelper(["-Do", task.op]);
+    const m = /^MEDIA (\w+)/.exec(out);
+    if (m) return m[1] === "Playing" ? "Playing" : "Paused";
+    // No player told Windows about itself. The media key still works.
+    driver.key?.(0xb3, true);
+    driver.key?.(0xb3, false);
+    return task.op === "play" ? "Pressed play" : "Pressed pause";
+  }
+  if (task.op === "seek") {
+    const { key, times } = mediaControl.seekKeys(task.seconds, frontName());
+    const steps = Array.from({ length: Math.min(times, 30) }, () => ({
+      action: "press",
+      text: key,
+    }));
+    await runBatch(steps, true);
+    const n = Math.abs(task.seconds);
+    return task.seconds > 0 ? `Forward ${n} seconds` : `Back ${n} seconds`;
+  }
+  return "Which media control should I use?";
+}
+// YouTube ads: while a YouTube window is in front and Neon isn't busy, press
+// its Skip button the moment one appears. Ads that can't be skipped play out.
+let adTimer = null,
+  adChecking = false;
+function watchAds() {
+  if (
+    process.platform !== "win32" ||
+    !backgroundClicks ||
+    config.skipAds === false ||
+    adTimer
+  )
+    return;
+  backgroundClicks.warm();
+  adTimer = setInterval(async () => {
+    if (config.skipAds === false) return stopAds();
+    if (adChecking || busy || reviewing() || !backgroundClicks.ready) return;
+    adChecking = true;
+    try {
+      const skipped = await backgroundClicks.skipAd();
+      if (skipped) {
+        activity("skipped a YouTube ad");
+        hub?.notify("step", "Skipped an ad");
+      }
+    } catch {
+    } finally {
+      adChecking = false;
+    }
+  }, 1500);
+}
+function stopAds() {
+  clearInterval(adTimer);
+  adTimer = null;
+}
 async function runBatch(steps, localOnly, resolveStep, expectedWindow) {
   if (executing === epoch || reviewing())
     throw Error("Paused · Another action is pending.");
@@ -4437,6 +4586,7 @@ else
     // Compile the password finder now, so the first frame isn't slowed.
     passwords?.warm();
     if (background()) backgroundClicks.warm();
+    if (config.skipAds !== false) watchAds();
     try {
       if (!waylandOnly) metrics.start(config.analytics);
     } catch {
@@ -4705,6 +4855,11 @@ else
               if (value) backgroundClicks.warm();
               else backgroundClicks.close();
             }
+            if (op === "skipAds" && typeof value === "boolean") {
+              write({ ...config, skipAds: value });
+              if (value) watchAds();
+              else stopAds();
+            }
             if (op === "learning" && typeof value === "boolean") {
               learning.set(value);
               write({ ...config, learning: value });
@@ -4816,6 +4971,7 @@ else
               ? config.backgroundMode === true
               : undefined,
             learning: config.learning !== false,
+            skipAds: backgroundClicks ? config.skipAds !== false : undefined,
             learned: learning.count,
             planProgress,
             studio: studio.snapshot(),
@@ -4847,6 +5003,11 @@ else
           dropChain,
           queueFollowUp,
           directOpen,
+          installedApp: (name) => {
+            if (process.platform !== "win32") return false;
+            refreshApplications();
+            return isWindowsApp(name);
+          },
           opened: (url, where) =>
             rememberAction("Opened " + new URL(url).hostname + " in " + where),
           dispatch: async (op, text) => {

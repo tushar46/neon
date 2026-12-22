@@ -49,6 +49,16 @@ jobs:
         run: node scripts/check-background-click.js
       - name: Keyboard typing reaches a real text box
         run: node scripts/check-typing.js
+      - name: Media helper answers cleanly
+        shell: pwsh
+        run: |
+          $vol = powershell -NoProfile -ExecutionPolicy Bypass -File app/media.ps1 -Do volume
+          "volume: $vol"
+          if (-not ($vol -match '^(VOLUME \d+ MUTED (True|False)|NOAUDIO)$')) { throw "Volume failed: $vol" }
+          $status = powershell -NoProfile -ExecutionPolicy Bypass -File app/media.ps1 -Do status
+          "media: $status"
+          if (-not ($status -match '^(MEDIA \w+|NOSESSION)')) { throw "Media controls failed: $status" }
+          $global:LASTEXITCODE = 0
       - name: Build the installer and portable zip
         # Signing turns on by itself once the repository has the secrets
         # WIN_CSC_LINK (a base64 .pfx or its https URL) and WIN_CSC_KEY_PASSWORD.

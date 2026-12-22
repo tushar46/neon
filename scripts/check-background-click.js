@@ -15,7 +15,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -Namespace Dpi -Name A -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
 [void][Dpi.A]::SetProcessDPIAware()
 $f = New-Object System.Windows.Forms.Form
-$f.Text = 'Neon background check'; $f.TopMost = $true; $f.StartPosition = 'Manual'
+$f.Text = 'Neon background check - YouTube'; $f.TopMost = $true; $f.StartPosition = 'Manual'
 $f.Location = New-Object System.Drawing.Point(300, 200); $f.Size = New-Object System.Drawing.Size(420, 260)
 $b = New-Object System.Windows.Forms.Button
 $b.Text = 'Press me'; $b.Location = New-Object System.Drawing.Point(40, 40); $b.Size = New-Object System.Drawing.Size(200, 50)
@@ -28,7 +28,10 @@ $t.Location = New-Object System.Drawing.Point(260, 40); $t.Size = New-Object Sys
 $t.Add_TextChanged({ [IO.File]::AppendAllText($env:NEON_OUT, 'typed ' + $t.Text + [Environment]::NewLine, [Text.Encoding]::UTF8) })
 $w = New-Object System.Windows.Forms.TextBox
 $w.UseSystemPasswordChar = $true; $w.Location = New-Object System.Drawing.Point(260, 120); $w.Size = New-Object System.Drawing.Size(130, 30)
-$f.Controls.Add($b); $f.Controls.Add($c); $f.Controls.Add($t); $f.Controls.Add($w)
+$k = New-Object System.Windows.Forms.Button
+$k.Text = 'Skip'; $k.Location = New-Object System.Drawing.Point(40, 170); $k.Size = New-Object System.Drawing.Size(120, 30)
+$k.Add_Click({ [IO.File]::AppendAllText($env:NEON_OUT, 'skipped' + [Environment]::NewLine) })
+$f.Controls.Add($b); $f.Controls.Add($c); $f.Controls.Add($t); $f.Controls.Add($w); $f.Controls.Add($k)
 $f.Add_Shown({
   $f.Activate(); [void]$t.Focus()
   $p = $b.PointToScreen([System.Drawing.Point]::new(100, 25))
@@ -77,6 +80,7 @@ const pointer = () =>
   const filled = await clicker.fill(text);
   // Not empty and not selected now: the keyboard has to type the rest.
   const again = await clicker.fill(" more");
+  const skipped = await clicker.skipAd();
   const pressed = await clicker.press({ x: bx, y: by });
   const ticked = await clicker.press({ x: cx, y: cy });
   // Empty form background: a window, never pressed.
@@ -107,6 +111,9 @@ const pointer = () =>
     throw Error("Background mode did not fill the text box.");
   if (again !== null)
     throw Error("Background mode replaced text it shouldn't.");
+  console.log("ad skip:", JSON.stringify(skipped));
+  if (skipped?.how !== "skipped" || !/skipped/.test(log))
+    throw Error("The ad check did not press Skip.");
   if (empty !== null)
     throw Error("Background mode pressed something it shouldn't.");
   if (before !== after) throw Error("Background mode moved the mouse.");

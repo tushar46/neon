@@ -27,12 +27,48 @@ $references = foreach ($lib in 'WindowsBase', 'UIAutomationTypes', 'UIAutomation
 Import-Module -Name ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1'))
 Add-Type -ReferencedAssemblies $references -TypeDefinition @'
 using System;
+using System.Text;
 using System.Threading;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 public static class NeonPress {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  // The names YouTube gives its Skip button, in English and Hindi.
+  static readonly string[] SkipNames = {
+    "Skip", "Skip Ad", "Skip Ads", "Skip ad", "Skip ads", "Skip ad \u203a",
+    "\u0935\u093f\u091c\u094d\u091e\u093e\u092a\u0928 \u091b\u094b\u0921\u093c\u0947\u0902",
+    "\u0938\u094d\u0915\u093f\u092a \u0915\u0930\u0947\u0902"
+  };
+  // Press YouTube's Skip button when one shows in the window in front.
+  // Only a window whose title says YouTube is ever looked at.
+  public static string Skip() {
+    var h = GetForegroundWindow();
+    if (h == IntPtr.Zero) return "none";
+    var title = new StringBuilder(512);
+    GetWindowText(h, title, 512);
+    if (title.ToString().IndexOf("YouTube", StringComparison.OrdinalIgnoreCase) < 0) return "none";
+    try {
+      var w = AutomationElement.FromHandle(h);
+      var names = new Condition[SkipNames.Length];
+      for (int i = 0; i < names.Length; i++) names[i] = new PropertyCondition(AutomationElement.NameProperty, SkipNames[i]);
+      var b = w.FindFirst(TreeScope.Descendants, new AndCondition(
+        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+        new OrCondition(names)));
+      if (b == null) return "none";
+      var c = b.Current;
+      if (!c.IsEnabled || c.IsOffscreen) return "none";
+      object p;
+      if (!b.TryGetCurrentPattern(InvokePattern.Pattern, out p)) return "none";
+      var t = new Thread(() => { try { ((InvokePattern)p).Invoke(); } catch {} });
+      t.IsBackground = true;
+      t.Start();
+      t.Join(700);
+      return "skipped\t" + c.Name;
+    } catch { return "none"; }
+  }
   static readonly ControlType[] Plain = {
     ControlType.Button, ControlType.CheckBox, ControlType.RadioButton,
     ControlType.TabItem, ControlType.MenuItem, ControlType.ListItem,
@@ -127,7 +163,9 @@ while ($true) {
   $line = [Console]::In.ReadLine()
   if ($null -eq $line) { break }
   try {
-    if ($line.StartsWith('T ')) {
+    if ($line -eq 'S') {
+      $answer = [NeonPress]::Skip()
+    } elseif ($line.StartsWith('T ')) {
       $answer = [NeonPress]::Fill([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(2))))
     } else {
       $parts = $line.Split(' ')
@@ -229,13 +267,18 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
         "The background typing did not answer.",
       );
     },
+    // Resolves { how: "skipped", name } after pressing YouTube's Skip button,
+    // null when there is none. Looking through a big page can take a moment.
+    skipAd(signal) {
+      return ask("S", signal, "The ad check did not answer.", 5000);
+    },
     close() {
       child?.kill();
       child = null;
       ready = false;
     },
   };
-  async function ask(line, signal, silence) {
+  async function ask(line, signal, silence, wait = timeout) {
     if (!child) start();
     if (!ready || signal?.aborted) return null;
     let timer;
@@ -245,7 +288,7 @@ function createBackgroundClicker({ spawn = nodeSpawn, timeout = 1500 } = {}) {
         child.stdin.write(line + "\n");
       }),
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve(undefined), timeout);
+        timer = setTimeout(() => resolve(undefined), wait);
       }),
     ]);
     clearTimeout(timer);

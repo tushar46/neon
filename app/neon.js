@@ -228,10 +228,8 @@ function start(adapter) {
               dictate("YouTube par ");
             return;
           }
-          if (cmd === "open youtube") {
-            await web(cmd);
-            return;
-          }
+          // The site opens here. An installed YouTube app opens below.
+          if (cmd === "open youtube" && (await web(cmd))) return;
           if (w.isFocused()) w.minimize();
           await new Promise((r) => setTimeout(r, 400));
           if (
@@ -522,11 +520,19 @@ function start(adapter) {
       require("./commands").declinedAction(text) ||
       adapter.personal?.(text) ||
       require("./task-plan").planRequest(text) ||
-      require("./desktop-voice").desktopRequest(text)
+      require("./desktop-voice").desktopRequest(text) ||
+      // "Play Kesariya", "volume 40": Neon plays or sets it itself.
+      (windows && require("./media").mediaRequest(text))
     )
       return false;
     const dest = search(text, Date.now() < expires ? lastSite : undefined);
     if (!dest) return false;
+    // "Open YouTube" opens the YouTube app when it is installed.
+    if (
+      dest === "https://www.youtube.com/" &&
+      adapter.installedApp?.("youtube")
+    )
+      return false;
     if (openingPage || adapter.state().active) {
       notify("error", "Finish the current task first.");
       return "blocked";
@@ -612,6 +618,7 @@ function start(adapter) {
         "backgroundMode",
         "learning",
         "forgetLearning",
+        "skipAds",
         "rememberChats",
         "forgetMemory",
         "shareDesktop",

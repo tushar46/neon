@@ -195,6 +195,7 @@ function paint(d) {
   $("desktopCard").hidden = d.provider === "minicpm";
   $("pointerCard").hidden = d.smartMouse === undefined;
   $("backgroundRow").hidden = d.backgroundMode === undefined;
+  $("adsRow").hidden = d.skipAds === undefined;
   $("learningInfo").textContent = d.learned
     ? "Neon has learned from " +
       d.learned +
@@ -206,6 +207,7 @@ function paint(d) {
     "shareDesktop",
     "smartMouse",
     "backgroundMode",
+    "skipAds",
     "learning",
     "rememberChats",
   ]) {
@@ -504,6 +506,7 @@ for (const id of [
   "shareDesktop",
   "smartMouse",
   "backgroundMode",
+  "skipAds",
   "learning",
   "rememberChats",
 ])

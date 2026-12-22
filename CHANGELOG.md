@@ -2,6 +2,12 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.11.0](https://github.com/tushar46/neon/releases/tag/v1.11.0) — YouTube and media
+
+- Play songs by name on YouTube (top result plays directly), auto-skip skippable YouTube ads, open the YouTube app when installed.
+- Instant forward/back by seconds, play/pause through Windows media controls, PC volume in percent, English and Hinglish.
+- CI presses a Skip button in a YouTube-titled window and checks the media and volume helper.
+
 ## [1.10.0](https://github.com/tushar46/neon/releases/tag/v1.10.0) — learning brain
 
 - Learning brain: Neon remembers what worked, what failed and the user's corrections per task, and hands those notes to the AI for similar tasks. Encrypted on the PC, never keeps typed text, on/off and Forget under Connections.
