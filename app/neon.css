@@ -1060,12 +1060,9 @@ section > h1 {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 14px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background:
-    linear-gradient(var(--glass), var(--glass)) padding-box,
-    linear-gradient(110deg, #ff5fd2, #a970ff, #5ffbf1) border-box;
+  padding: 5px 0;
+  border: none;
+  background: none;
   color: var(--muted);
   font:
     600 11px/1 "Unbounded",
@@ -1073,7 +1070,7 @@ section > h1 {
     sans-serif;
   letter-spacing: 0.2px;
   transition:
-    box-shadow 200ms,
+    filter 200ms,
     transform 200ms;
 }
 #credit .heart {
@@ -1097,10 +1094,9 @@ section > h1 {
   animation: neonShine 5s linear infinite;
 }
 #credit:hover {
-  box-shadow:
-    0 0 0 3px #ff5fd226,
-    0 10px 26px -10px #ff5fd2;
-  transform: translateY(-1px) scale(1.02);
+  background: none;
+  filter: drop-shadow(0 0 8px #ff5fd266);
+  transform: translateY(-1px);
 }
 @keyframes neonBeat {
   0%,
