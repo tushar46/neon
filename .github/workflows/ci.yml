@@ -41,6 +41,8 @@ jobs:
           $winrt = powershell -NoProfile -ExecutionPolicy Bypass -File app/wake.ps1 -Probe -Engine winrt 2>&1
           "winrt: $winrt"
           if (-not ($winrt -match '^(ENGINE winrt (en|hi)-\S+|NORECOGNIZER)$')) { throw "The Windows speech fallback failed: $winrt" }
+          # NORECOGNIZER exits with 3 on purpose. That is a pass here.
+          $global:LASTEXITCODE = 0
       - name: Password boxes are hidden from screenshots
         run: node scripts/check-password-mask.js
       - name: Background mode presses controls without the mouse
