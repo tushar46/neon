@@ -33,7 +33,18 @@ jobs:
       - name: Password boxes are hidden from screenshots
         run: node scripts/check-password-mask.js
       - name: Build the installer and portable zip
+        # Signing turns on by itself once the repository has the secrets
+        # WIN_CSC_LINK (a base64 .pfx or its https URL) and WIN_CSC_KEY_PASSWORD.
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: npx electron-builder --win --x64 --publish never
+      - name: Report the installer signature
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'Neon-*-win-x64-Setup.exe' | Select-Object -First 1
+          $sig = Get-AuthenticodeSignature $setup.FullName
+          Write-Output "Signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
       - name: Verify the packaged app
         run: node scripts/verify-update.js win32 x64
       - name: Install silently and launch

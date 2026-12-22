@@ -1055,8 +1055,14 @@ section > h1 {
   font-weight: 600;
   font-display: swap;
 }
+footer {
+  position: relative;
+}
 #credit {
-  margin-left: auto;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1096,7 +1102,7 @@ section > h1 {
 #credit:hover {
   background: none;
   filter: drop-shadow(0 0 8px #ff5fd266);
-  transform: translateY(-1px);
+  transform: translate(-50%, -1px);
 }
 @keyframes neonBeat {
   0%,
@@ -1118,7 +1124,4 @@ section > h1 {
   #credit b {
     animation: none;
   }
-}
-#credit + #latest {
-  margin-left: 18px;
 }
