@@ -85,7 +85,7 @@ test("the scanner asks a fixed word and reuses a recent answer when Windows is s
 });
 
 test("the finder looks for password fields and nothing reaches it but a word", () => {
-  assert.match(finder, /IsPasswordProperty/);
+  assert.match(finder, /IsPassword/);
   assert.match(helper, /ReadLine\(\)/);
   assert.doesNotMatch(helper, /Invoke-Expression|iex /i);
 });

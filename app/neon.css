@@ -1049,3 +1049,80 @@ section > h1 {
   user-select: text;
   white-space: pre;
 }
+@font-face {
+  font-family: "Unbounded";
+  src: url("fonts/unbounded-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+#credit {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--glass), var(--glass)) padding-box,
+    linear-gradient(110deg, #ff5fd2, #a970ff, #5ffbf1) border-box;
+  color: var(--muted);
+  font:
+    600 11px/1 "Unbounded",
+    "Segoe UI",
+    sans-serif;
+  letter-spacing: 0.2px;
+  transition:
+    box-shadow 200ms,
+    transform 200ms;
+}
+#credit .heart {
+  font-size: 13px;
+  display: inline-block;
+  animation: neonBeat 1.6s ease-in-out infinite;
+}
+#credit b {
+  font-weight: 600;
+  background: linear-gradient(
+    100deg,
+    #ff5fd2,
+    #a970ff 30%,
+    #5ffbf1 55%,
+    #ff5fd2 80%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: neonShine 5s linear infinite;
+}
+#credit:hover {
+  box-shadow:
+    0 0 0 3px #ff5fd226,
+    0 10px 26px -10px #ff5fd2;
+  transform: translateY(-1px) scale(1.02);
+}
+@keyframes neonBeat {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.25);
+  }
+}
+@keyframes neonShine {
+  to {
+    background-position: -220% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #credit .heart,
+  #credit b {
+    animation: none;
+  }
+}
+#credit + #latest {
+  margin-left: 18px;
+}
