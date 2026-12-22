@@ -596,6 +596,7 @@ function start(adapter) {
         "micDevice",
         "groqKey",
         "forgetGroq",
+        "copyMcp",
       ].includes(op)
     ) {
       if (!w.isFocused() || adapter.state().active || occupied())

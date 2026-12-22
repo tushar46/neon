@@ -37,6 +37,10 @@ Control your Windows PC by voice in **Hindi, English or Hinglish**.
 
 **Ctrl + Space** toggles the floating bar. Double-tap **Space** starts a voice session. **Esc** stops the current task.
 
+## Use Neon from Claude, Cursor and other AI apps (MCP)
+
+Neon is also an MCP server. In the dashboard open Connections, press **Copy MCP config**, paste it into your client's MCP settings (for Claude Desktop: Settings → Developer → Edit config) and replace the key placeholder with your Anthropic key. The client then gets three tools: `neon_run_task`, `neon_observe` and `neon_stop`. Clicks and typing that need approval still ask you on your own screen.
+
 ## Set up
 
 1. **Connections → Add API key → Choose model.**

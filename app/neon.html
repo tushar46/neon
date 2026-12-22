@@ -11,14 +11,23 @@
   </head>
   <body>
     <aside>
-      <strong
-        ><svg viewBox="0 0 32 32">
+      <strong class="brand"
+        ><svg viewBox="0 0 48 48" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandInk" x1="0" y1="0" x2="1" y2="1">
+              <stop stop-color="#5ffbf1" />
+              <stop offset=".55" stop-color="#4ea8ff" />
+              <stop offset="1" stop-color="#d16bff" />
+            </linearGradient>
+          </defs>
           <path
-            fill="currentColor"
-            stroke="none"
-            d="M1 27 13 4Q16 -1 19 4L31 27 17 21 10 25 16 11 7 27Z"
-          />
-          <circle fill="currentColor" cx="16" cy="27" r="2" /></svg
+            d="M11 37V11L37 37V11"
+            fill="none"
+            stroke="url(#brandInk)"
+            stroke-width="6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          /></svg
         >Neon</strong
       >
       <nav>
@@ -271,6 +280,18 @@
       </section>
       <section hidden id="models">
         <h1>Connections</h1>
+        <article id="mcpCard" hidden>
+          <h3>Use Neon from Claude, Cursor and other AI apps</h3>
+          <p>
+            Neon is also an MCP server. Add it to Claude Desktop, Claude Code,
+            Cursor or any MCP client, and that assistant can hand Neon desktop
+            tasks. Clicks and typing that need approval still ask you on this
+            computer. Replace the key placeholder with your Anthropic key, or
+            use OPENROUTER_API_KEY instead.
+          </p>
+          <pre id="mcpConfig" tabindex="0"></pre>
+          <button id="copyMcp">Copy MCP config</button>
+        </article>
         <article id="desktopCard">
           <label
             ><input type="checkbox" id="shareDesktop" /> Share desktop context

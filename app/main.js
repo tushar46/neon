@@ -57,6 +57,7 @@ const Live = require("./realtime");
 const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
+const { redact } = require("./redact");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const { Claude, anthropicModels } = require("./anthropic");
@@ -468,7 +469,19 @@ const trace = (text, values) => {
 // The request as it was typed or heard, so nobody has to repeat it.
 let request = "",
   acted = false;
+// What an MCP client (Claude Desktop, Claude Code, Cursor) needs to start
+// Neon's MCP server: this Neon.exe running its bundled script as Node.
+function mcpConfig() {
+  const neon = {
+    command: process.execPath,
+    args: [path.join(app.getAppPath(), "app", "headless", "mcp.js")],
+    env: { ELECTRON_RUN_AS_NODE: "1", ANTHROPIC_API_KEY: "sk-ant-…" },
+  };
+  return JSON.stringify({ mcpServers: { neon } }, null, 2);
+}
 function problem(message) {
+  // Gateways can echo a key back in an error. Never show or log one.
+  message = redact(message);
   const original = originals.get(message) || message;
   if (original === "Action cancelled") {
     if (!answered || answered.why === "stop") return;
@@ -4506,6 +4519,7 @@ else
               });
               applyCloudSpeech();
             }
+            if (op === "copyMcp") clipboard.writeText(mcpConfig());
             if (op === "forgetGroq") {
               const { groqSecret, ...rest } = config;
               write(rest);
@@ -4578,6 +4592,7 @@ else
             memoryCount: memory.recent().length,
             shareDesktop: !!config.shareDesktop,
             groq: !!config.groqSecret,
+            mcp: mcpConfig(),
             startingMic: awaitingMic,
             micDevice: config.micDevice || "",
             liveReplies: config.liveReplies !== false,

@@ -726,3 +726,326 @@ label {
 #jobAt {
   min-width: 205px;
 }
+
+/* ───────────── Neon signature skin ─────────────
+   Deep-space glass with a cyan → blue → violet signature gradient.
+   Layered last so every component above inherits it. */
+:root {
+  --neon-1: #5ffbf1;
+  --neon-2: #4ea8ff;
+  --neon-3: #d16bff;
+  --neon-grad: linear-gradient(
+    120deg,
+    var(--neon-1),
+    var(--neon-2) 52%,
+    var(--neon-3)
+  );
+  --bg: #f7f7fc;
+  --rail: #ffffffb8;
+  --ink: #12122a;
+  --muted: #5d6079;
+  --line: #1b1d4a14;
+  --hover: #5b5cf614;
+  --accent: #5b4df0;
+  --good: #0f9f74;
+  --shadow: #2a1f7a1f;
+  --glass: #ffffffc7;
+  --glow: #7c5cff33;
+  --aurora-a: #a78bfa40;
+  --aurora-b: #22d3ee33;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #07071a;
+    --rail: #0d0c24b3;
+    --ink: #f3f4ff;
+    --muted: #a3a6c8;
+    --line: #ffffff14;
+    --hover: #ffffff0f;
+    --accent: #8fb8ff;
+    --good: #5eead4;
+    --shadow: #000000a6;
+    --glass: #14132fb8;
+    --glow: #7c5cff59;
+    --aurora-a: #7c3aed47;
+    --aurora-b: #06b6d438;
+  }
+}
+body {
+  background:
+    radial-gradient(900px 520px at 85% -10%, var(--aurora-a), transparent 60%),
+    radial-gradient(760px 480px at 10% 110%, var(--aurora-b), transparent 62%),
+    var(--bg);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: #7c5cff55;
+}
+aside {
+  background: var(--rail);
+  backdrop-filter: blur(24px) saturate(160%);
+  border-right: 1px solid var(--line);
+}
+aside > strong.brand {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  background: var(--neon-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+aside > strong.brand svg {
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 0 10px #4ea8ff8c);
+}
+aside button {
+  border-radius: 12px;
+  transition:
+    background 160ms,
+    color 160ms,
+    transform 160ms;
+}
+aside button:hover {
+  transform: translateX(2px);
+}
+aside button.selected {
+  position: relative;
+  background: linear-gradient(90deg, #7c5cff26, #22d3ee14);
+  box-shadow: inset 0 0 0 1px #8b7bff33;
+}
+aside button.selected::before {
+  content: "";
+  position: absolute;
+  left: -15px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--neon-grad);
+  box-shadow: 0 0 12px var(--neon-2);
+}
+aside button.selected i,
+aside button.selected svg {
+  color: var(--neon-2);
+}
+#barToggle[aria-pressed="true"] span,
+.theme .selected {
+  background: var(--neon-grad);
+  color: #fff;
+}
+.theme {
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+}
+#stop {
+  border-radius: 999px;
+  border-color: #ff8d8566;
+}
+#stop:hover {
+  background: #ff5d5d22;
+}
+h1 {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -1.4px;
+  background: linear-gradient(
+    180deg,
+    var(--ink) 30%,
+    color-mix(in srgb, var(--ink) 62%, var(--neon-2))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+#wave {
+  position: relative;
+  height: 86px;
+  margin-bottom: 26px;
+}
+#wave::before {
+  content: "";
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, #ffffffcc, transparent 38%),
+    conic-gradient(
+      from 200deg,
+      var(--neon-1),
+      var(--neon-2),
+      var(--neon-3),
+      var(--neon-1)
+    );
+  filter: blur(18px);
+  opacity: 0.55;
+  animation: neonOrb 9s linear infinite;
+}
+#wave b {
+  position: relative;
+  background: var(--neon-grad);
+  box-shadow: 0 0 14px #4ea8ff99;
+}
+@keyframes neonOrb {
+  to {
+    transform: rotate(360deg);
+  }
+}
+form {
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background-image:
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(120deg, #5ffbf155, #4ea8ff33, #d16bff55);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    0 18px 50px -18px var(--shadow),
+    0 0 0 1px #ffffff08 inset;
+  transition: box-shadow 220ms var(--ease, ease);
+}
+form:focus-within {
+  background-image:
+    linear-gradient(var(--glass), var(--glass)), var(--neon-grad);
+  box-shadow:
+    0 0 0 4px var(--glow),
+    0 22px 60px -18px var(--shadow);
+}
+#send,
+.primary {
+  background: var(--neon-grad);
+  color: #fff;
+  border: none;
+  box-shadow: 0 8px 24px -8px #4ea8ffb3;
+  transition:
+    transform 160ms,
+    box-shadow 160ms,
+    filter 160ms;
+}
+#send:hover,
+.primary:hover {
+  background: var(--neon-grad);
+  color: #fff;
+  filter: brightness(1.08) saturate(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px -8px #7c5cffcc;
+}
+#mic {
+  transition: box-shadow 160ms;
+}
+#mic:hover {
+  box-shadow: 0 0 0 3px var(--glow);
+}
+.examples button {
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  border-color: var(--line);
+  border-radius: 999px;
+  transition:
+    border-color 160ms,
+    transform 160ms,
+    box-shadow 160ms;
+}
+.examples button:hover {
+  border-color: #8b7bff80;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -12px #7c5cff;
+}
+.wake {
+  color: var(--accent);
+  font-weight: 600;
+}
+section .workPanel,
+#updateCard,
+#taskPlan,
+dialog {
+  background: var(--glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px -24px var(--shadow);
+}
+dialog::backdrop {
+  background: #05051299;
+  backdrop-filter: blur(6px);
+}
+#planBar::-webkit-progress-value {
+  background: var(--neon-grad);
+}
+#toast {
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 40px -16px var(--shadow);
+}
+input:focus,
+select:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--glow);
+}
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #8b7bff40;
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+@media (prefers-reduced-motion: reduce) {
+  #wave::before {
+    animation: none;
+  }
+  aside button:hover,
+  .examples button:hover,
+  #send:hover,
+  .primary:hover {
+    transform: none;
+  }
+}
+article {
+  background: var(--glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  border-color: var(--line);
+  border-radius: 20px;
+  box-shadow: 0 16px 40px -28px var(--shadow);
+  transition: border-color 200ms;
+}
+article:hover {
+  border-color: #8b7bff33;
+}
+article h3 {
+  letter-spacing: -0.2px;
+}
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"],
+progress {
+  accent-color: #6d5cff;
+}
+section > h1 {
+  font-size: 40px;
+}
+#mcpConfig {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #00000033;
+  font:
+    12.5px/1.55 "Cascadia Code",
+    Consolas,
+    monospace;
+  color: var(--ink);
+  user-select: text;
+  white-space: pre;
+}
