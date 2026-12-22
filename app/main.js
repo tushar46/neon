@@ -64,6 +64,12 @@ const passwords =
   process.platform === "win32" && !process.env.NEON_SHOW_PASSWORDS
     ? createPasswordScanner()
     : null;
+// Windows only: background mode presses controls without the mouse.
+const { createBackgroundClicker } = require("./background-click");
+const backgroundClicks =
+  process.platform === "win32" ? createBackgroundClicker() : null;
+const background = () =>
+  !!backgroundClicks && config?.backgroundMode === true;
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const { Claude, anthropicModels } = require("./anthropic");
@@ -1424,7 +1430,11 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      if (
+        (!background() && moved(current)) ||
+        driver.typing() ||
+        bar.isFocused()
+      ) {
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1977,6 +1987,9 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
     const current = await cursor();
     if (reviewed) last = current;
     if (token !== epoch) throw Error("Cancelled");
+    // In background mode the mouse belongs to the person. Typing still
+    // pauses, since Neon's keys go to the same window.
+    if (background()) last = current;
     if (
       movedDuringAction(mode, last, current) ||
       bar.isFocused() ||
@@ -2710,7 +2723,23 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
       }
       if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
         throw Error("Allow Accessibility in Settings to control apps.");
-      if (s.x != null && (a === "move" || pointerInput)) {
+      // Background mode: a plain click first tries to press the control
+      // through Windows itself, leaving the person's mouse where it is.
+      const quiet =
+        a === "click" &&
+        s.x != null &&
+        background() &&
+        !!backgroundClicks?.ready &&
+        !(localOnly && !before.frame);
+      const quietPoint = quiet && {
+        x:
+          bounds.x +
+          Math.min(bounds.width - 1, Math.round((s.x * bounds.width) / 1000)),
+        y:
+          bounds.y +
+          Math.min(bounds.height - 1, Math.round((s.y * bounds.height) / 1000)),
+      };
+      if (s.x != null && (a === "move" || pointerInput) && !quiet) {
         const aimPoint = (s) => ({
           x:
             bounds.x +
@@ -2909,7 +2938,46 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         if (process.platform === "win32")
           alignWindowsPointer(last, observed, screen, driver.move, mode);
       }
-      if (a.includes("click")) {
+      if (quiet) {
+        const physical = screen.dipToScreenPoint(quietPoint);
+        await guard.recheck(before, s, physical);
+        await check();
+        if (driver.pressing?.()) throw Error("Paused · You took control");
+        claim(before.target?.control);
+        // A press that never answered may still have happened.
+        inputSent = true;
+        const pressed = await backgroundClicks.press(physical, signal);
+        if (token !== epoch) throw Error("Cancelled");
+        if (!pressed) {
+          // Windows can't press this control. Click it the usual way and
+          // hand the pointer straight back.
+          inputSent = false;
+          home = await cursor();
+          last = quietPoint;
+          await driver.move(physical);
+          alignWindowsPointer(last, await cursor(), screen, driver.move, mode);
+          if (driver.pressing?.()) throw Error("Paused · You took control");
+          inputSent = true;
+          await driver.click(last, "left", 1);
+          await delay(35);
+          await putBack();
+          if (token !== epoch) throw Error("Cancelled");
+        }
+        if (overlay && !overlay.isDestroyed()) {
+          const alreadyVisible = overlay.isVisible();
+          const pulse = {
+            action: "pulse",
+            x: quietPoint.x - bounds.x,
+            y: quietPoint.y - bounds.y,
+          };
+          if (alreadyVisible) overlay.webContents.send("mark", pulse);
+          else mark(pulse);
+          await delay(340);
+          if (token !== epoch) throw Error("Cancelled");
+          if (!alreadyVisible) clearOverlay();
+          await delay(35);
+        }
+      } else if (a.includes("click")) {
         if (!localOnly || before.frame) {
           const clickPoint =
             process.platform === "win32"
@@ -4244,6 +4312,7 @@ else
     applyCloudSpeech();
     // Compile the password finder now, so the first frame isn't slowed.
     passwords?.warm();
+    if (background()) backgroundClicks.warm();
     try {
       if (!waylandOnly) metrics.start(config.analytics);
     } catch {
@@ -4503,6 +4572,15 @@ else
             }
             if (op === "smartMouse" && typeof value === "boolean")
               write({ ...config, smartMouse: value });
+            if (
+              op === "backgroundMode" &&
+              typeof value === "boolean" &&
+              backgroundClicks
+            ) {
+              write({ ...config, backgroundMode: value });
+              if (value) backgroundClicks.warm();
+              else backgroundClicks.close();
+            }
             if (op === "rememberChats" && typeof value === "boolean") {
               memory.set(value);
               write({ ...config, rememberChats: value });
@@ -4605,6 +4683,9 @@ else
             spaceShortcuts: !!config.spaceShortcuts,
             spaceSupported: !!driver.spaceKey,
             smartMouse: linux ? undefined : config.smartMouse !== false,
+            backgroundMode: backgroundClicks
+              ? config.backgroundMode === true
+              : undefined,
             planProgress,
             studio: studio.snapshot(),
             rememberChats: memory.persist,
@@ -4707,6 +4788,7 @@ else
 app.on("before-quit", () => metrics.end());
 app.on("will-quit", () => {
   passwords?.close();
+  backgroundClicks?.close();
   tabReader?.stop();
   cleanup();
   globalShortcut.unregisterAll();

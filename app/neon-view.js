@@ -193,10 +193,12 @@ function paint(d) {
           : "Use Floating bar in the sidebar.");
   $("desktopCard").hidden = d.provider === "minicpm";
   $("pointerCard").hidden = d.smartMouse === undefined;
+  $("backgroundRow").hidden = d.backgroundMode === undefined;
   for (const id of [
     "spaceShortcuts",
     "shareDesktop",
     "smartMouse",
+    "backgroundMode",
     "rememberChats",
   ]) {
     $(id).disabled = !!d.active;
@@ -488,6 +490,7 @@ for (const id of [
   "spaceShortcuts",
   "shareDesktop",
   "smartMouse",
+  "backgroundMode",
   "rememberChats",
 ])
   $(id).onchange = async () => {

@@ -32,6 +32,8 @@ jobs:
           if (-not ($out -match '(?m)^hey neon open notepad => hey \S+( on)? open notepad ')) { throw 'Hey Neon + command was not recognized' }
       - name: Password boxes are hidden from screenshots
         run: node scripts/check-password-mask.js
+      - name: Background mode presses controls without the mouse
+        run: node scripts/check-background-click.js
       - name: Build the installer and portable zip
         # Signing turns on by itself once the repository has the secrets
         # WIN_CSC_LINK (a base64 .pfx or its https URL) and WIN_CSC_KEY_PASSWORD.

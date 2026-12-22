@@ -2,6 +2,11 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.7.0](https://github.com/tushar46/neon/releases/tag/v1.7.0) — background mode
+
+- New **Background mode** (dashboard → Voice → Smart mouse card, off by default): Neon presses buttons, checkboxes, tabs, menu and list items through Windows UI Automation without touching your mouse, so you can keep using it while Neon works. Anything Windows can't press gets a quick normal click and the pointer jumps straight back. Typing still pauses Neon.
+- CI presses a real button and ticks a real checkbox in the background and checks the mouse never moved.
+
 ## [1.6.4](https://github.com/tushar46/neon/releases/tag/v1.6.4) — shortcut packs and click glow
 
 - Built-in shortcut packs for Chrome and Edge, Excel, Word, PowerPoint, VS Code and File Explorer, so Neon does more with the keyboard and fewer clicks.

@@ -605,6 +605,7 @@ function start(adapter) {
         "routine",
         "spaceShortcuts",
         "smartMouse",
+        "backgroundMode",
         "rememberChats",
         "forgetMemory",
         "shareDesktop",
