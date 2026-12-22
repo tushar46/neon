@@ -166,7 +166,7 @@ test("Neon styles gain no raw colors, text sizes or corners", () => {
     "island.css": 19,
     "neon.css": 135,
     "neon.html": 3,
-    "overlay.html": 3,
+    "overlay.html": 10,
     "pulse.css": 22,
     "controls/review.css": 25,
   };

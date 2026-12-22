@@ -2949,7 +2949,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           };
           if (alreadyVisible) overlay.webContents.send("mark", pulse);
           else mark(pulse);
-          await delay(240);
+          // Long enough to see the ring, gone before the next screenshot.
+          await delay(340);
           if (token !== epoch) throw Error("Cancelled");
           if (!alreadyVisible) clearOverlay();
           await delay(35);

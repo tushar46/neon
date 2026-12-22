@@ -63,15 +63,28 @@ sky.on("mark", (s) => {
     return;
   }
   if (s.action === "pulse") {
+    // Show exactly where Neon clicked: a ring that lands, then an echo.
     const ring = add("pulse");
-    place(ring, s.x - 22, s.y - 22, 44, 44);
+    place(ring, s.x - 32, s.y - 32, 64, 64);
     ring.animate(
       [
-        { transform: "scale(.4)", opacity: 1 },
-        { transform: "scale(1.2)", opacity: 0 },
+        { transform: "scale(.25)", opacity: 1 },
+        { transform: "scale(1)", opacity: 0.95, offset: 0.45 },
+        { transform: "scale(1.25)", opacity: 0 },
       ],
-      { duration: 230, easing: "ease-out", fill: "forwards" },
+      { duration: 300, easing: "ease-out", fill: "forwards" },
     ).onfinish = () => ring.remove();
+    const echo = add("pulse");
+    echo.classList.add("echo");
+    place(echo, s.x - 32, s.y - 32, 64, 64);
+    echo.animate(
+      [
+        { transform: "scale(.6)", opacity: 0 },
+        { transform: "scale(.8)", opacity: 0.9, offset: 0.3 },
+        { transform: "scale(1.7)", opacity: 0 },
+      ],
+      { duration: 300, delay: 40, easing: "ease-out", fill: "forwards" },
+    ).onfinish = () => echo.remove();
     return;
   }
   if (s.action === "numbers") {

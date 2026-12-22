@@ -16,13 +16,28 @@
         filter: drop-shadow(0 2px 3px #102a5355);
         pointer-events: none;
       }
+      /* Where Neon clicks: a neon ring, a softer echo and a bright dot. */
       .mark.pulse {
         position: absolute;
         box-sizing: border-box;
-        border: 3px solid #1962c6;
-        background: rgba(25, 98, 198, 0.16);
-        box-shadow: 0 0 0 2px white;
+        border: 3px solid #5ffbf1;
+        background: radial-gradient(
+          circle,
+          rgba(255, 255, 255, 0.95) 0 9%,
+          rgba(95, 251, 241, 0.35) 10% 38%,
+          rgba(209, 107, 255, 0.12) 39% 100%
+        );
+        box-shadow:
+          0 0 0 2px rgba(255, 255, 255, 0.9),
+          0 0 18px 4px rgba(95, 251, 241, 0.75),
+          0 0 36px 10px rgba(209, 107, 255, 0.45);
         border-radius: 50%;
+        pointer-events: none;
+      }
+      .mark.pulse.echo {
+        background: none;
+        border: 2px solid #d16bff;
+        box-shadow: 0 0 14px 3px rgba(209, 107, 255, 0.6);
       }
       body {
         margin: 0;

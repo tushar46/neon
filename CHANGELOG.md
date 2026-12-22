@@ -2,6 +2,11 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.6.4](https://github.com/tushar46/neon/releases/tag/v1.6.4) — shortcut packs and click glow
+
+- Built-in shortcut packs for Chrome and Edge, Excel, Word, PowerPoint, VS Code and File Explorer, so Neon does more with the keyboard and fewer clicks.
+- Every click now shows a neon ring and echo exactly where Neon clicked. The visible mouse stays.
+
 ## [1.6.3](https://github.com/tushar46/neon/releases/tag/v1.6.3) — keyboard first
 
 - The AI now prefers standard keyboard shortcuts over hunting for buttons: fewer steps, fewer screenshots, faster tasks.
