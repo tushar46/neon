@@ -15,9 +15,9 @@ foreach ($lib in 'WindowsBase', 'UIAutomationTypes', 'UIAutomationClient') {
 }
 Add-Type -Namespace NeonMask -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);'
 [void][NeonMask.Win]::SetProcessDPIAware()
-$NeonPassword = New-Object System.Windows.Automation.AndCondition(
-  (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsPasswordProperty, $true)),
-  (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsOffscreenProperty, $false)))
+# Some providers don't answer an IsPassword search, so fetch edit boxes and
+# check each one.
+$NeonEdit = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
 $NeonSecrets = {
   $found = @()
   try {
@@ -25,9 +25,11 @@ $NeonSecrets = {
     if ($handle -ne [IntPtr]::Zero) {
       $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
       $n = 0
-      foreach ($e in $root.FindAll([System.Windows.Automation.TreeScope]::Subtree, $NeonPassword)) {
-        if (++$n -gt 32) { break }
-        $r = $e.Current.BoundingRectangle
+      foreach ($e in $root.FindAll([System.Windows.Automation.TreeScope]::Subtree, $NeonEdit)) {
+        if (++$n -gt 400 -or $found.Count -ge 32) { break }
+        $c = $e.Current
+        if (-not $c.IsPassword -or $c.IsOffscreen) { continue }
+        $r = $c.BoundingRectangle
         if (-not $r.IsEmpty -and $r.Width -ge 1 -and $r.Height -ge 1) { $found += ,@([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
       }
     }

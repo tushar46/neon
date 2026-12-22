@@ -51,6 +51,8 @@ $timer = New-Object System.Windows.Forms.Timer; $timer.Interval = 60000; $timer.
 Add-Type -Namespace Diag -Name T -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);'
 $h=[NeonMask.Win]::GetForegroundWindow(); $sb=New-Object System.Text.StringBuilder 256; [void][Diag.T]::GetWindowText($h,$sb,256)
 Write-Output ('foreground: ' + $h + ' ' + $sb.ToString())
+$root=[System.Windows.Automation.AutomationElement]::FromHandle($h)
+foreach($e in $root.FindAll([System.Windows.Automation.TreeScope]::Subtree,[System.Windows.Automation.Condition]::TrueCondition)){ $c=$e.Current; Write-Output ('  ' + $c.ControlType.ProgrammaticName + ' pw=' + $c.IsPassword + ' off=' + $c.IsOffscreen + ' ' + $c.BoundingRectangle) }
 $r = & $NeonSecrets
 Write-Output ('found: ' + ($r | ConvertTo-Json -Compress))`;
     try {
