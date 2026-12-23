@@ -1945,7 +1945,10 @@ async function performDesktop(task) {
   if (task.kind === "media") return performMedia(task);
   if (task.kind === "step") {
     const { step } = task;
-    activity(`did ${step.action} ${step.text}`);
+    // Which app or key, but never the words that are typed.
+    activity(
+      `did ${step.action}${step.text && step.action !== "type" ? " " + step.text : ""}`,
+    );
     const result = await act([{ ...step }], true);
     if (token !== epoch) throw Error("Cancelled");
     if (result) return result;

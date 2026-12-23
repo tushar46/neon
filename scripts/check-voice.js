@@ -116,6 +116,13 @@ function boot(state) {
   )((name) => mocks[name] ?? load(name), state, path.dirname(filename));
 }
 
+// A window that never answers must not hold up the build.
+const limit = setTimeout(() => {
+  console.log("FAIL The voice checks took longer than three minutes.");
+  app.exit(1);
+}, 180000);
+limit.unref();
+
 app.whenReady().then(async () => {
   const windows = new Desktop({ self: ["electron.exe"] });
   const front = async () => (await windows.fresh())[0];
@@ -207,7 +214,7 @@ app.whenReady().then(async () => {
         });
       else ws.message({ serverContent: { turnComplete: true } });
       const started = Date.now();
-      while (state.ended.length === before && Date.now() - started < 20000) {
+      while (state.ended.length === before && Date.now() - started < 9000) {
         await delay(50);
         // The AI is done once it heard how its step went.
         if (steps && ws.sent.some((m) => answered(m, "call" + calls))) {
@@ -220,7 +227,7 @@ app.whenReady().then(async () => {
     };
     const answered = (m, id) =>
       m.toolResponse?.functionResponses.some((r) => r.id === id);
-    const check = async (said, want, { steps, wait = 6000 } = {}) => {
+    const check = async (said, want, { steps, wait = 3000 } = {}) => {
       const from = state.log.length;
       const ms = await say(said, steps);
       let now, ok;
@@ -230,7 +237,7 @@ app.whenReady().then(async () => {
         if (ok) break;
         await delay(250);
       }
-      if (!ok) failed++;
+      failed += !ok;
       console.log(
         `${ok ? "ok  " : "FAIL"} "${said}" -> ${JSON.stringify(state.ended.at(-1)?.[0])} in ${ms} ms, in front: ${JSON.stringify(now)}`,
       );
@@ -259,9 +266,9 @@ app.whenReady().then(async () => {
     await check("Reload the page", /loaded again/);
     await check("Open new tab new one.", /^New Tab/i);
     await check("Close Chrome browser's tab.", /loaded again/);
-    await check("Open YouTube.", /YouTube/, { wait: 15000 });
+    await check("Open YouTube.", /YouTube/, { wait: 9000 });
     await check("Search YouTube for lofi beats", /lofi beats.* YouTube/, {
-      wait: 15000,
+      wait: 9000,
     });
     await check(
       "So play Ghost by Justin Bieber on YouTube in Chrome browser.",
@@ -274,7 +281,7 @@ app.whenReady().then(async () => {
             effect: "none",
           },
         ],
-        wait: 15000,
+        wait: 9000,
       },
     );
     await check("Close this tab please", (now) => !/YouTube/.test(now));

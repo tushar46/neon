@@ -2,6 +2,16 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.13.0](https://github.com/tushar46/neon/releases/tag/v1.13.0) — understands how you really talk
+
+- Songs, websites and searches are found in whole sentences (app/spoken.js) and run without the AI. New steps play_song and web_search for the AI itself.
+- Hands-free typing and keys check the window in front, not the whole picture, so a playing video no longer blocks them.
+- An unconfirmed click no longer locks the rest of the request; only sends, payments and deletes do.
+- A control without a name is clicked where the AI sees it.
+- Tabs open and close with Ctrl+T and Ctrl+W, pages reload with F5, and songs reuse the open YouTube tab.
+- Live speech hints (languages and names), a 700 ms pause, and a retry without the hints for models that refuse them.
+- CI: scripts/check-voice.js runs spoken commands on a real Windows desktop.
+
 ## [1.12.4](https://github.com/tushar46/neon/releases/tag/v1.12.4) — no more surprise apps
 
 - Voice sessions only open apps named in what was heard.
