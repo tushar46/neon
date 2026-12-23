@@ -13,6 +13,8 @@ const { setTimeout: delay } = require("node:timers/promises");
 const { compileFunction } = require("node:vm");
 
 const { app, clipboard, desktopCapturer, screen } = electron;
+// No request leaves for Google. The key only has to look saved.
+process.env.GEMINI_API_KEY = "check-voice";
 const filename = path.join(__dirname, "../app/main.js");
 const load = createRequire(filename);
 const { Gemini } = load("./gemini");
