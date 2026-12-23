@@ -2551,6 +2551,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
   const bounds = compositor ? await driver.monitor() : primary().bounds;
   const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
+    // Neon moved the pointer for a step and hasn't used it yet.
+    aiming = false,
     result = "";
   const check = async (reviewed = false) => {
     if (token !== epoch) throw Error("Cancelled");
@@ -2559,8 +2561,10 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
     if (token !== epoch) throw Error("Cancelled");
     // In background mode the mouse belongs to the person. Typing still
     // pauses, since Neon's keys go to the same window.
-    if (background()) last = current;
-    if (movedDuringAction(mode, last, current))
+    // It never decides where a click lands while Neon has the pointer.
+    if (background()) {
+      if (!aiming) last = current;
+    } else if (movedDuringAction(mode, last, current))
       throw tookOver(
         `the mouse moved from ${last.x},${last.y} to ${current.x},${current.y}`,
       );
@@ -2579,6 +2583,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
     retryClick = null;
     let inputSent = false;
     let claimed = false;
+    aiming = false;
     const claim = (item) => {
       if (!modelBatches.has(steps) || claimed) return;
       claimed = attempts.claim(item ? { ...s, target: item.name } : s);
@@ -2599,15 +2604,20 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         signal.aborted ||
         driver.pressing?.() ||
         driver.typing() ||
-        point.x !== last.x ||
-        point.y !== last.y
+        (!background() && (point.x !== last.x || point.y !== last.y))
       )
         return;
       if (wheelTarget && wheelMoved(wheelPoint(point))) return;
+      // In background mode the hand may have gone on moving meanwhile.
+      const back = {
+        x: origin.x + point.x - last.x,
+        y: origin.y + point.y - last.y,
+      };
       await driver.move(
-        wheelOrigin ?? (mac ? origin : screen.dipToScreenPoint(origin)),
+        wheelOrigin ?? (mac ? back : screen.dipToScreenPoint(back)),
       );
-      last = origin;
+      last = back;
+      aiming = false;
     };
     try {
       stepNote(
@@ -3449,6 +3459,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         });
         const p = aimPoint(s);
         const start = last;
+        aiming = true;
         const windows = process.platform === "win32";
         const smart =
           (windows || mac) &&
@@ -3714,6 +3725,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           await putBack();
           if (token !== epoch) throw Error("Cancelled");
         }
+        aiming = false;
         if (
           (process.platform === "win32" || mac) &&
           overlay &&

@@ -758,6 +758,26 @@ test("a hand resting on the mouse doesn't stop a click, moving it does", async (
   assert.match(pc.log.join("\n"), /took over: the mouse moved from/);
 });
 
+test("in background mode the mouse can move on, and the click still lands", async (t) => {
+  const pc = await desk(t, {
+    windows: [chromeWindow("Inbox")],
+    config: { backgroundMode: true },
+  });
+  const { frame } = pc;
+  pc.frame = () => {
+    pc.x += 40;
+    return frame();
+  };
+  pc.onClick = () => pc.changes++;
+  await pc.say("Click on compose", [
+    { action: "click", target: "Compose", x: 300, y: 400, effect: "none" },
+  ]);
+  assert.deepEqual(pc.clicks, [[300, 400, "left"]]);
+  assert.doesNotMatch(pc.log.join("\n"), /took over/);
+  // Neon gives the pointer back to where the hand has it.
+  assert.ok(pc.x >= 540 && pc.y === 500, `${pc.x},${pc.y}`);
+});
+
 test("a button without a name is clicked where the AI sees it", async (t) => {
   const pc = await desk(t, { windows: [chromeWindow("Inbox")] });
   const click = {
