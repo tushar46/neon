@@ -2,7 +2,14 @@
 // the taskbar, grows and shrinks around the same center, can be dragged by its
 // mark, carries out a typed command and uses no CPU while it waits.
 //   npx electron scripts/check-look.js [folder for pictures]
-const { app, BrowserWindow, dialog, screen, shell } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  dialog,
+  nativeTheme,
+  screen,
+  shell,
+} = require("electron");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -56,8 +63,10 @@ const until = async (what, check, tries = 60) => {
   throw Error("Waited too long: " + what);
 };
 // The whole screen, as a person sees it.
-const picture = (name) => {
+const picture = async (name) => {
   if (!folder) return;
+  // The camera stops this process, so the last change has to be drawn first.
+  await wait(400);
   const file = path.resolve(folder, name + ".png");
   spawnSync("powershell.exe", [
     "-NoProfile",
@@ -91,7 +100,7 @@ app.whenReady().then(async () => {
   );
   const below = workArea.y + workArea.height - rest.y - rest.height;
   assert.ok(below >= 10 && below <= 16, "The gap below is " + below);
-  picture("1-rest");
+  await picture("1-rest");
 
   // The first reading only starts the clock.
   app.getAppMetrics();
@@ -121,7 +130,7 @@ app.whenReady().then(async () => {
   };
   await run("over = true; refresh()");
   await width(400, "The open bar");
-  picture("2-open");
+  await picture("2-open");
   await run("over = false; refresh()");
   await width(64, "The bar at rest again");
 
@@ -131,7 +140,7 @@ app.whenReady().then(async () => {
     await run("wave.set(0.7)");
     await wait(30);
   }
-  picture("3-listening");
+  await picture("3-listening");
   await run("voice = false; show('idle')");
 
   // A sheet opens upward and keeps the room above the taskbar.
@@ -146,7 +155,7 @@ app.whenReady().then(async () => {
     Math.abs(sheet.y + sheet.height - rest.y - rest.height) <= 2,
     "The sheet left its place: " + JSON.stringify(sheet),
   );
-  picture("4-sheet");
+  await picture("4-sheet");
   await run("closeSheet(); refresh()");
   await width(64, "The bar after a sheet");
 
@@ -175,7 +184,7 @@ app.whenReady().then(async () => {
     () => run("mode === 'done' || mode === 'idle' && !busy"),
     200,
   );
-  picture("5-done");
+  await picture("5-done");
   const log = await page("pilot.send('state').then((s) => s.command)");
   say("Command " + JSON.stringify(log));
   assert.equal(log.text, "open notepad");
@@ -185,15 +194,18 @@ app.whenReady().then(async () => {
   home.show();
   home.focus();
   await wait(1200);
-  picture("6-home");
+  await picture("6-home");
   for (const [name, tab] of [
     ["7-activity", "history"],
     ["8-settings", "settings"],
   ]) {
     await page(`document.querySelector("nav [data-tab=${tab}]").click()`);
     await wait(500);
-    picture(name);
+    await picture(name);
   }
+  nativeTheme.themeSource = "dark";
+  await page(`document.querySelector("nav [data-tab=home]").click()`);
+  await picture("9-dark");
   say("The bar and the dashboard look right on Windows");
   app.exit(0);
 }, fail);
