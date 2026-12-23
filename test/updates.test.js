@@ -405,68 +405,6 @@ test("disabled daily checks make no request and manual checks recover from offli
   assert.equal(client.status.phase, "current");
 });
 
-const settled = () => new Promise((resolve) => setImmediate(resolve));
-function selfInstalling(overrides) {
-  const state = { idle: 0, working: false };
-  const built = fixture([], {
-    busy: () => state.working,
-    idle: () => state.idle,
-    ...overrides,
-  });
-  return { ...built, state };
-}
-test("an update that installs itself waits until nobody is at the PC", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
-  const { client, engine, events, state } = selfInstalling();
-  let quiet;
-  const stop = client.beforeRestart;
-  client.beforeRestart = (value) => ((quiet = value), stop());
-  client.enabled = true;
-  client.automatic(true);
-  let told = 0;
-  client.announce = () => told++;
-  await client.scan(true);
-  assert.equal(client.status.phase, "ready");
-  assert.equal(engine.autoInstallOnAppQuit, true);
-  assert.equal(told, 0, "Nothing to decide, so nothing to announce");
-  t.mock.timers.tick(60000);
-  assert.ok(!events.includes("install"), "Somebody is working");
-  state.idle = 301;
-  state.working = true;
-  t.mock.timers.tick(60000);
-  assert.ok(!events.includes("install"), "Neon is working");
-  state.working = false;
-  t.mock.timers.tick(60000);
-  await settled();
-  assert.deepEqual(events.slice(-3), ["download", "stop", "install"]);
-  assert.equal(quiet, true);
-  t.mock.timers.tick(600000);
-  assert.equal(events.filter((e) => e === "install").length, 1);
-});
-test("turning self-installing off keeps the download and leaves the choice", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
-  const { client, engine, events, state } = selfInstalling();
-  client.enabled = true;
-  client.automatic(true);
-  await client.scan(true);
-  client.automatic(false);
-  assert.equal(engine.autoInstallOnAppQuit, false);
-  state.idle = 9000;
-  t.mock.timers.tick(600000);
-  assert.ok(!events.includes("install"));
-  await client.install("0.10.1");
-  assert.equal(events.at(-1), "install");
-});
-test("a version that failed to install is not tried again by itself", async () => {
-  const { client, events } = selfInstalling();
-  client.enabled = true;
-  client.automatic(true);
-  clearInterval(client.awayTimer);
-  client.tried = "0.10.1";
-  await client.scan(true);
-  assert.equal(client.status.phase, "available");
-  assert.ok(!events.includes("download"));
-});
 test("an update brings the notes of every version in between, newest first", () => {
   const notes = (version, body) => ({
     ...release(version, "win-x64-Setup.exe", "latest.yml"),

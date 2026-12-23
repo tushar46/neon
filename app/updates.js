@@ -9,8 +9,6 @@ const catalog =
   "https://api.github.com/repos/" + repository + "/releases?per_page=30";
 const day = 24 * 60 * 60 * 1000;
 const versionPattern = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
-// Away from the PC this long, Neon may restart itself for an update.
-const away = 5 * 60;
 
 // The newest release can target just one OS. Never offer a prerelease,
 // downgrade, differently named asset, or a URL supplied by the renderer.
@@ -112,8 +110,6 @@ class Updates {
     platform = process.platform,
     arch = process.arch,
     progress = () => {},
-    // Seconds since the last key or mouse move.
-    idle = () => 0,
     engine = () => require("electron-updater").autoUpdater,
   }) {
     Object.assign(this, {
@@ -129,7 +125,6 @@ class Updates {
       arch,
       engine,
       progress,
-      idle,
     });
     this.current = app.getVersion();
   }
@@ -169,16 +164,6 @@ class Updates {
           ? "available"
           : "manual",
       );
-      // Installing by itself needs no message. "What's new" comes after it.
-      // A version that failed to install waits for a click.
-      if (
-        this.auto &&
-        this.status.phase === "available" &&
-        this.tried !== candidate.version
-      ) {
-        this.checking = false;
-        return await this.prepare();
-      }
       if (silent && this.notified !== candidate.version) {
         this.notified = candidate.version;
         this.announce?.(candidate);
@@ -192,56 +177,12 @@ class Updates {
       this.checking = false;
     }
   }
-  // Updates that install themselves: download now, restart when nobody is at
-  // the PC. Closing Neon installs it too.
-  automatic(choice) {
-    this.auto = choice === true && this.app.isPackaged;
-    if (this.updater) this.updater.autoInstallOnAppQuit = this.auto;
-    clearInterval(this.awayTimer);
-    if (!this.auto) return;
-    this.awayTimer = setInterval(() => this.whenAway(), 60000);
-    this.awayTimer.unref?.();
-    if (this.status?.phase === "available") return this.prepare();
-  }
-  async prepare() {
-    const target = this.offer;
-    if (this.checking || this.ready || !target) return;
-    this.checking = true;
-    try {
-      this.publish("downloading", 0);
-      await this.download(target);
-      this.ready = target;
-      this.publish("ready");
-    } catch {
-      this.publish("retry");
-    } finally {
-      this.checking = false;
-    }
-  }
-  whenAway() {
-    if (
-      !this.auto ||
-      !this.ready ||
-      this.checking ||
-      this.status?.phase !== "ready" ||
-      this.busy() ||
-      this.idle() < away
-    )
-      return;
-    this.restart(true);
-  }
-  restart(quiet) {
-    this.publish("installing");
-    this.beforeRestart(quiet);
-    this.updater.quitAndInstall(true, true);
-  }
   async install(version) {
     const target = this.offer;
     if (this.checking || !target || target.version !== version) return;
     if (this.status.phase === "manual")
       return this.shell.openExternal(github + "/tag/v" + target.version);
-    if (!["available", "retry", "waiting", "ready"].includes(this.status.phase))
-      return;
+    if (!["available", "retry", "waiting"].includes(this.status.phase)) return;
     this.checking = true;
     try {
       if (!this.ready) {
@@ -250,7 +191,9 @@ class Updates {
         this.ready = target;
       }
       if (this.busy()) return this.publish("waiting");
-      this.restart(false);
+      this.publish("installing");
+      this.beforeRestart();
+      this.updater.quitAndInstall(true, true);
     } catch {
       this.ready = null;
       this.publish("retry");
@@ -390,7 +333,7 @@ class Updates {
     if (!this.updater) {
       const engine = (this.updater = this.engine());
       engine.autoDownload = false;
-      engine.autoInstallOnAppQuit = !!this.auto;
+      engine.autoInstallOnAppQuit = false;
       engine.allowDowngrade = false;
       engine.allowPrerelease = false;
       engine.disableDifferentialDownload = true;

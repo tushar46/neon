@@ -38,7 +38,7 @@ fs.writeFileSync(
     onboarded: true,
     // As if an update from 1.13.0 had just restarted Neon.
     seenVersion: "1.13.0",
-    resume: { at: Date.now(), quiet: false, bar: true },
+    resume: { at: Date.now(), bar: true },
     autoListen: false,
     show: "both",
   }),

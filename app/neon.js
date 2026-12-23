@@ -676,10 +676,8 @@ function start(adapter) {
       await adapter.setAnalytics(data);
       return state();
     }
-    if (["scan", "install", "daily", "autoInstall", "seen"].includes(op)) {
+    if (["scan", "install", "daily", "seen"].includes(op)) {
       if (op === "daily" && typeof data === "boolean") adapter.daily(data);
-      if (op === "autoInstall" && typeof data === "boolean")
-        adapter.autoInstall(data);
       if (op === "seen") adapter.markRead();
       if (op === "scan") await adapter.scan();
       if (op === "install" && typeof data === "string")

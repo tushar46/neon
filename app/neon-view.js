@@ -97,7 +97,6 @@ function paintUpdate(d) {
   const labels = {
     checking: "Checking…",
     available: "Update now",
-    ready: "Restart now",
     downloading: "Downloading " + percent + "%",
     installing: "Restarting…",
     waiting: "Restart now",
@@ -119,7 +118,6 @@ function paintUpdate(d) {
     retry: "Update failed",
     waiting: "Ready to restart",
     available: "Neon " + version + " is here",
-    ready: "Neon " + version + " is ready",
     manual: "Neon " + version + " is here",
     checking: "Checking for updates…",
     installing: "Restarting Neon…",
@@ -127,7 +125,6 @@ function paintUpdate(d) {
   };
   const hints = {
     available: "Neon restarts once and keeps your settings.",
-    ready: "It installs when you are away, or when you close Neon.",
     current: "Click to check again.",
     waiting: "End your session first, then restart.",
     downloading: "You can keep working.",
@@ -147,8 +144,6 @@ function paintUpdate(d) {
   if (news.length) newsList($("updateNews"), news, news.length > 1);
   $("updateNow").hidden = !version || button.disabled;
   $("updateNow").textContent = label;
-  $("autoInstall").checked = d.autoInstall;
-  $("autoInstall").parentElement.hidden = !d.packaged || !d.daily;
   // Once after an update.
   if (d.unread?.length && !shownNews && !dialog.open) {
     shownNews = true;
@@ -201,8 +196,6 @@ $("upgrade").onclick = () => {
   if (!current?.update?.version) return action("scan");
   $("updateNow").focus();
 };
-$("autoInstall").onchange = () =>
-  action("autoInstall", $("autoInstall").checked);
 $("daily").onchange = () => action("daily", $("daily").checked);
 const asks = {
   all: "Clicks and keys",

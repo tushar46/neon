@@ -827,20 +827,12 @@ const updates = new Updates({
   shell,
   Notification,
   busy: () => busy || voice || reviewing() || hub?.occupied(),
-  // Someone with Neon in front may have an unfinished sentence in it, so that
-  // takes six times as long: half an hour.
-  idle: () =>
-    require("electron").powerMonitor.getSystemIdleTime() /
-    (hub?.window.isFocused() || bar?.isFocused() ? 6 : 1),
-  // The new version picks up where this one stops: Hey Neon keeps listening,
-  // and nothing comes to the front when nobody asked for the restart.
-  beforeRestart: (quiet = false) => {
+  // The new version picks up where this one stops: Hey Neon keeps listening.
+  beforeRestart: () => {
     write({
       ...config,
       resume: {
         at: Date.now(),
-        version: updates.ready?.version,
-        quiet: quiet && !hub?.window.isFocused(),
         wake: hub?.waking() || undefined,
         bar: !bar.isDestroyed() && bar.isVisible(),
       },
@@ -890,9 +882,6 @@ updates.announce = ({ version, news }) => {
 };
 function scheduleUpdates() {
   updates.schedule(config.automaticUpdates !== false, () => updates.scan(true));
-  updates.automatic(
-    config.automaticUpdates !== false && config.installUpdates !== false,
-  );
 }
 // The notes that ship with Neon, and the ones this person has not read yet.
 const shipped = require("./news.json");
@@ -951,8 +940,7 @@ function change(name, value) {
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
   write(next);
-  if (name === "automaticUpdates" || name === "installUpdates")
-    scheduleUpdates();
+  if (name === "automaticUpdates") scheduleUpdates();
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
   if (
@@ -5592,12 +5580,9 @@ else
         const back =
           resume && Date.now() - resume.at < 15 * 60 * 1000 ? resume : null;
         if (resume) write(rest);
-        // Still the old version: never restart again and again for it.
-        if (back && back.version !== app.getVersion())
-          updates.tried = back.version;
         findUnread();
         hub = neon.start({
-          hidden: startedAtLogin || !!back?.quiet,
+          hidden: startedAtLogin,
           resumeWake: back?.wake,
           trayOnly: process.platform === "win32" && config.show === "bar",
           toggleBar: () => toggle(true),
@@ -5719,7 +5704,6 @@ else
           scan: () => updates.scan(),
           install: (version) => updates.install(version),
           daily: (enabled) => change("automaticUpdates", enabled),
-          autoInstall: (enabled) => change("installUpdates", enabled),
           markRead,
           state: () => ({
             barVisible:
@@ -5732,7 +5716,6 @@ else
             update: updates.status || { phase: "idle" },
             version: updates.current,
             daily: config.automaticUpdates !== false,
-            autoInstall: config.installUpdates !== false,
             news: shipped,
             unread,
             packaged: app.isPackaged,

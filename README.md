@@ -32,7 +32,7 @@ Say **“Hey Neon”** and talk the way you normally talk: _“Naye tab mein You
 
 </div>
 
-Windows 10 or 11, 64-bit. Neon tells you what a new version brings and updates itself. The installer isn't code-signed, so the first time Windows SmartScreen may ask you to confirm: **More info → Run anyway**.
+Windows 10 or 11, 64-bit. When a new version is out, Neon shows what it brings and installs it with one click. The installer isn't code-signed, so the first time Windows SmartScreen may ask you to confirm: **More info → Run anyway**.
 
 ## ✨ Features
 

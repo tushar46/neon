@@ -25,11 +25,7 @@
       },
       {
         "name": "See what is new before you update",
-        "text": "When a new version is out, the arrow button on the left lights up and lists what it brings. After the update Neon shows the news once. You can read it again under Look and speed."
-      },
-      {
-        "name": "Updates install themselves",
-        "text": "Neon downloads a new version in the background and installs it when you have been away for 5 minutes, or when you close Neon. Hey Neon keeps listening afterwards. You can turn this off under Look and speed."
+        "text": "When a new version is out, the arrow button on the left lights up and lists what it brings. \"Update now\" installs it, and nothing installs by itself. Hey Neon keeps listening afterwards. After the update Neon shows the news once. You can read it again under Look and speed."
       },
       {
         "name": "Neon's own mouse",
