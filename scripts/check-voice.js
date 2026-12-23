@@ -323,6 +323,8 @@ app.whenReady().then(async () => {
             functionCalls: [{ id, name: "desktop", args: { steps } }],
           },
         });
+        // Google closes the turn that asked for the steps first.
+        ws.message({ serverContent: { turnComplete: true } });
         await until(() => ws.sent.some((m) => answered(m, id)));
       }
       ws.message({ serverContent: { turnComplete: true } });

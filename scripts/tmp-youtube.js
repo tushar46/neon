@@ -33,7 +33,7 @@ let t0 = Date.now();
 app.whenReady().then(async () => {
   const windows = new Desktop({ self: ["electron.exe"] });
   const title = async () => (await windows.fresh())[0]?.title;
-  await neon.startChrome(["https://example.com/"]);
+  cp.spawn(neon.chrome(), ["--start-maximized", "--no-first-run", "--no-default-browser-check", "https://example.com/"], { stdio: "ignore", detached: true }).unref();
   for (let i = 0; i < 40 && !/Example/.test(await title()); i++) await delay(300);
   say("front " + (await title()));
   await delay(1000);
