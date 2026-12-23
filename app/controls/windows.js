@@ -414,11 +414,11 @@ public sealed class ActiveWindow {
     }
   }
 
-  public void Probe(int x, int y, bool row) {
+  public void Probe(int x, int y, bool rows) {
     var hit = Hit(x, y);
-    if (row) hit = RowOf(hit);
+    if (rows) hit = RowOf(hit);
     if (hit == null) return;
-    if (!row && Role(hit.Current.ControlType) == null) {
+    if (!rows && Role(hit.Current.ControlType) == null) {
       hit = Under(hit, x, y);
       if (hit == null) return;
     }

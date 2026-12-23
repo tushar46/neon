@@ -82,7 +82,16 @@ function ordered(items, role) {
   }
   return rows.flatMap((row) => row.sort((a, b) => a.x - b.x));
 }
-async function identify(guard, task, step, check, smart, note, expected) {
+async function identify(
+  guard,
+  task,
+  step,
+  check,
+  smart,
+  note,
+  expected,
+  zoom = zoomTarget,
+) {
   const { signal } = guard;
   const same = () => {
     signal.throwIfAborted();
@@ -220,7 +229,7 @@ async function identify(guard, task, step, check, smart, note, expected) {
         task.choices === undefined
       ) {
         note("Checking the label at 2× zoom");
-        const point = await zoomTarget(frame, step.target, signal);
+        const point = await zoom(frame, step.target, signal);
         await check();
         same();
         if (!point) {

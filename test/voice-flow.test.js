@@ -13,6 +13,7 @@ Object.defineProperty(process, "platform", { value: "win32" });
 const { Gemini } = require("../app/gemini");
 const desktopState = require("../app/desktop-state");
 const windowsApps = require("../app/windows-apps");
+const visualTarget = require("../app/visual-target");
 
 const real = require("node:timers/promises").setTimeout;
 const settle = (ms = 30) => real(ms);
@@ -46,6 +47,8 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     y: 500,
     keys: [],
     clicks: [],
+    // What Neon asked permission for.
+    asked: [],
     started: [],
     opened: [],
     log: [],
@@ -278,7 +281,14 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     "./controls/review": {
       ...load("./controls/review"),
       patchMatches: (a, b) => a === b,
-      approve: async () => true,
+      approve: async ({ step }) => {
+        state.asked.push(step.target);
+        return true;
+      },
+    },
+    "./visual-target": {
+      ...visualTarget,
+      identify: (...args) => visualTarget.identify(...args, state.zoom),
     },
     "./gemini": {
       Gemini: class extends Gemini {
@@ -645,6 +655,17 @@ test("a search goes to the site that was named", async (t) => {
     await pc.say(said, "");
     assert.equal(pc.started.at(-1).at(-1), url, said);
   }
+});
+
+test("hands-free, words read from the screen are clicked without a question", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Plan")] });
+  pc.zoom = async () => ({ x: 300, y: 400 });
+  await pc.say("Click on approve plan", "");
+  assert.deepEqual(pc.clicks, [[300, 400, "left"]]);
+  assert.deepEqual(pc.asked, []);
+  // Paying and erasing ask in every mode.
+  await pc.say("Click on delete account", "");
+  assert.deepEqual(pc.asked, ["delete account"]);
 });
 
 test("a button without a name is clicked where the AI sees it", async (t) => {

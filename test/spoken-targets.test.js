@@ -29,7 +29,7 @@ function rig(items) {
     guard,
     controller,
     selected,
-    resolve: (label, params = {}, smart = true, check = ignore) =>
+    resolve: (label, params = {}, smart = true, check = ignore, zoom) =>
       identify(
         guard,
         { kind: "target", label, ...params },
@@ -38,6 +38,7 @@ function rig(items) {
         smart,
         ignore,
         "app",
+        zoom,
       ),
   };
 }
@@ -70,6 +71,43 @@ test("a unique spoken control is selected by verified identity in physical displ
       false,
     );
   }
+});
+test("a button can have a longer name than the word on it", async () => {
+  // What the screen says at the middle of the first control.
+  const zoom = async () => ({ x: 108, y: 202 });
+  const youtube = rig(map(button("Subscribe to Neon")));
+  const step = await youtube.resolve("subscribe", {}, true, ignore, zoom);
+  assert.equal(step.target, "Subscribe to Neon");
+  assert.equal(step.visualOnly, undefined);
+  assert.equal(youtube.selected.length, 1);
+  // The words and the control under them say different things.
+  const other = rig(map(button("Delete account")));
+  await assert.rejects(
+    other.resolve("subscribe", {}, true, ignore, zoom),
+    /do not agree/,
+  );
+  // Nothing there has a name. The words are enough.
+  const bare = await rig([]).resolve("subscribe", {}, true, ignore, zoom);
+  assert.deepEqual([bare.x, bare.y, bare.visualOnly], [108, 202, true]);
+});
+test("the name that was said is looked for on the whole page", async () => {
+  const app = rig(map(button("Send \u202a(Ctrl-Enter)\u202c")));
+  const step = await app.resolve("send button");
+  assert.equal(step.target, "Send (Ctrl-Enter)");
+  assert.equal(app.guard.sought, "send");
+  await assert.rejects(rig([]).resolve("send", { ordinal: 2, role: "button" }));
+});
+test("a file or a folder gives way to a button with its name", () => {
+  const folder = button("Downloads", 80, 180, "a", "item");
+  const link = button("Downloads", 80, 480, "b", "link");
+  assert.equal(
+    spokenControl(map(folder, link), { label: "downloads" }).target.control.id,
+    "b",
+  );
+  assert.equal(
+    spokenControl(map(folder), { label: "downloads" }).target.control.id,
+    "a",
+  );
 });
 test("an exact match outranks an ASR correction, Hindi vowel signs remain distinct", () => {
   const controls = map(button("कनेक्ट"), button("Connect", 260, 180, "b"));
