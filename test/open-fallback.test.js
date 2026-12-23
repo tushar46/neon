@@ -100,3 +100,35 @@ test("Windows shortcuts win over Windows search", () => {
     text: "files",
   });
 });
+
+test("Gmail compose, folders and search open instantly", () => {
+  const compose = "https://mail.google.com/mail/?view=cm&fs=1";
+  const base = "https://mail.google.com/mail/u/0/#";
+  for (const [text, url] of [
+    ["compose email", compose],
+    ["email likho", compose],
+    ["email sabhi@example.com", compose + "&to=sabhi%40example.com"],
+    ["open inbox", base + "inbox"],
+    ["open sent mail", base + "sent"],
+    ["open spam in gmail", base + "spam"],
+    ["search gmail for amazon order", base + "search/amazon%20order"],
+    ["find refund in my mail", base + "search/refund"],
+  ])
+    assert.equal(search(text), url, text);
+  for (const text of ["open trash", "write an email to sabhi about shoes"])
+    assert.equal(sites.gmail(text), undefined, text);
+});
+
+test("a tab in a named browser closes the tab, never the window", () => {
+  for (const text of [
+    "close tab in chrome",
+    "close the current tab in chrome",
+    "close the chrome tab",
+    "chrome ka tab band karo",
+  ])
+    assert.deepEqual(
+      local(text, "auto", "win32"),
+      { action: "close_tab", text: "current", browser: "chrome" },
+      text,
+    );
+});

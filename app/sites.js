@@ -71,3 +71,58 @@ function named(text) {
   return url ? { name: key(m[1]), url } : null;
 }
 module.exports.named = named;
+
+// Gmail, instantly: compose, a folder, or a search of your mail.
+const gmailFolders = {
+  inbox: "inbox",
+  sent: "sent",
+  "sent mail": "sent",
+  "sent emails": "sent",
+  "sent mails": "sent",
+  draft: "drafts",
+  drafts: "drafts",
+  starred: "starred",
+  spam: "spam",
+  trash: "trash",
+  bin: "trash",
+  important: "imp",
+  "all mail": "all",
+};
+const mailWord = "(?:gmail|g mail|email|emails|mail|mails|e-mail)";
+function gmail(text) {
+  const s = String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?।]+$/u, "")
+    .replace(/\s+/g, " ");
+  const base = "https://mail.google.com/mail/u/0/";
+  if (
+    new RegExp(
+      `^(?:compose|write|new|draft|start)(?: an?| a new| new)? ${mailWord}$|^${mailWord} compose(?: karo| kar do)?$|^(?:naya |nayi )?${mailWord} (?:likho|banao|compose karo)$|^compose(?: in gmail)?$`,
+      "u",
+    ).test(s)
+  )
+    return "https://mail.google.com/mail/?view=cm&fs=1";
+  let m = new RegExp(
+    `^(?:(?:send |write |compose )?(?:an? )?${mailWord} (?:to )?|(?:send|write) to )([a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,63})$`,
+    "u",
+  ).exec(s);
+  if (m)
+    return (
+      "https://mail.google.com/mail/?" +
+      new URLSearchParams({ view: "cm", fs: "1", to: m[1] })
+    );
+  m = new RegExp(
+    `^(?:open |show |go to )?(?:my |the )?(?:(?:${mailWord}|gmail) )?(inbox|sent|sent mail|sent emails|sent mails|drafts?|starred|spam|trash|bin|important|all mail)(?: (?:in|on|of) (?:${mailWord}))?(?: (?:kholo|dikhao|khol do))?$`,
+    "u",
+  ).exec(s);
+  if (m && (m[1] === "inbox" || new RegExp(mailWord).test(s)))
+    return base + "#" + gmailFolders[m[1]];
+  m = new RegExp(
+    `^(?:search|find)(?: in)? (?:my )?${mailWord}(?: for)? (.{1,200})$|^(?:search|find) (.{1,200}) in (?:my )?${mailWord}$`,
+    "u",
+  ).exec(s);
+  if (m) return base + "#search/" + encodeURIComponent((m[1] || m[2]).trim());
+  return undefined;
+}
+module.exports.gmail = gmail;

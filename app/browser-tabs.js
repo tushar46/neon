@@ -32,6 +32,18 @@ function tabCommand(input) {
     .replace(/टैब/gu, "tab")
     .replace(/^(?:ab |अब |bhai )/u, "");
   if (!/\btabs?\b/.test(text)) return;
+  // "close the tab in Chrome": the browser goes in front, as in "close
+  // the Chrome tab".
+  const inBrowser =
+    /^(close (?:the |this |my )?(?:current |open )?tabs?) (?:in|on|of) (?:google )?(chrome|edge|brave|safari|firefox|(?:the )?browser)$/u.exec(
+      text,
+    );
+  if (inBrowser)
+    text =
+      "close " +
+      inBrowser[2].replace(/^the /, "") +
+      " " +
+      inBrowser[1].replace(/^close (?:the |this |my )?(?:current |open )?/, "");
   if (text.startsWith("close ")) text = text.slice(6);
   else {
     const end =

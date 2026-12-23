@@ -70,6 +70,8 @@ const passwords =
 const { createBackgroundClicker } = require("./background-click");
 const backgroundClicks =
   process.platform === "win32" ? createBackgroundClicker() : null;
+// Where Neon's own pointer last was in background mode, for its glide.
+let neonPointer = null;
 const background = () => !!backgroundClicks && config?.backgroundMode === true;
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
@@ -2549,6 +2551,23 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
       }
       const tabAction =
         a === "close_tab" || a === "new_tab" || a === "browser_reload";
+      // "Close the Chrome tab" while Neon or another app is in front: bring
+      // the browser forward first, so the tab closes and never the window.
+      if (tabAction && process.platform === "win32") {
+        const front = browserName(frontApp()?.id);
+        if (!front || (s.browser && s.browser !== front))
+          for (const name of s.browser
+            ? [s.browser]
+            : ["chrome", "edge", "brave", "firefox"]) {
+            const win = await desktop().findApp(name);
+            if (token !== epoch) throw Error("Cancelled");
+            if (win && (await desktop().focus(win))) {
+              activity("brought " + name + " to the front for a tab action");
+              await delay(300);
+              break;
+            }
+          }
+      }
       const tabWindow = tabAction && driver.active?.();
       const browser = tabAction && browserName(frontApp()?.id);
       if (tabAction && (!browser || (s.browser && s.browser !== browser)))
@@ -2854,7 +2873,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
       }
       if (a === "gmail_compose") {
         await check();
-        await shell.openExternal(gmailURL(s.text));
+        await openWebPage(gmailURL(s.text));
         result =
           "Gmail compose requested. Check the recipient and wait for Gmail to load.";
         await delay(850);
@@ -3064,11 +3083,14 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         throw Error("Allow Accessibility in Settings to control apps.");
       // Background mode: a plain click first tries to press the control
       // through Windows itself, leaving the person's mouse where it is.
+      // Web pages: a press through Windows doesn't put the cursor in a box
+      // (Gmail's Subject, YouTube's search), so browsers get real clicks.
       const quiet =
         a === "click" &&
         s.x != null &&
         background() &&
         !!backgroundClicks?.ready &&
+        !browserName(frontApp()?.id) &&
         !(localOnly && !before.frame);
       const quietPoint = quiet && {
         x:
@@ -3304,6 +3326,23 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         }
         if (overlay && !overlay.isDestroyed()) {
           const alreadyVisible = overlay.isVisible();
+          // The real mouse stays put, so show Neon's own pointer gliding to
+          // the control it pressed.
+          const from = neonPointer || last;
+          if (!alreadyVisible && from) {
+            const path = humanPath(from, quietPoint, {
+              slow: !!config.slow,
+              bounds,
+            }).map((point) => ({
+              x: point.x - bounds.x,
+              y: point.y - bounds.y,
+            }));
+            const duration = config.slow ? 380 : 220;
+            mark({ action: "pointer", path, duration });
+            await delay(duration);
+            if (token !== epoch) throw Error("Cancelled");
+          }
+          neonPointer = quietPoint;
           const pulse = {
             action: "pulse",
             x: quietPoint.x - bounds.x,

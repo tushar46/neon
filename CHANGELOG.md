@@ -2,6 +2,13 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.12.1](https://github.com/tushar46/neon/releases/tag/v1.12.1) — Gmail and Chrome tabs
+
+- Browsers always get real clicks, even in background mode.
+- Instant Gmail compose, folders and search.
+- Tab actions bring the browser to the front first; "close tab in Chrome" parses.
+- Background mode shows Neon's pointer gliding to each pressed control.
+
 ## [1.12.0](https://github.com/tushar46/neon/releases/tag/v1.12.0) — opens anything, does more instantly
 
 - Opening falls back to the closest installed app, then the app's website, then Windows search.

@@ -67,6 +67,8 @@ function search(s, previous) {
       text,
     );
   if (home) return "https://www." + home[1].toLowerCase() + ".com/";
+  const mail = require("./sites").gmail(text);
+  if (mail) return mail;
   const site = require("./sites").named(text);
   if (site) return site.url;
   const reversed = /^search (?:for )?(.+?) on (youtube|google)$/i.exec(text);
