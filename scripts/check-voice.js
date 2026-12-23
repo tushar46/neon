@@ -79,9 +79,11 @@ function boot(state) {
   const ipcMain = new EventEmitter();
   ipcMain.handle = () => {};
   const mocks = {
-    electron: over(electron, {
-      ipcMain,
-      app: over(app, { requestSingleInstanceLock: () => false, quit() {} }),
+    electron: Object.create(electron, {
+      ipcMain: { value: ipcMain },
+      app: {
+        value: over(app, { requestSingleInstanceLock: () => false, quit() {} }),
+      },
     }),
     "./gemini": {
       Gemini: class extends Gemini {
