@@ -24,7 +24,7 @@ jobs:
         env:
           NEON_CHECK_LOG: 1
         run: |
-          node_modules\electron\dist\electron.exe scripts\${{ matrix.script }}.js > out.txt 2>&1
+          call npx electron scripts\${{ matrix.script }}.js > out.txt 2>&1
           echo EXIT %errorlevel% >> out.txt
       - if: always()
         shell: cmd
