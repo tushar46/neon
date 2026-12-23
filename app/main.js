@@ -50,6 +50,7 @@ const {
   local,
   installedApp,
   webActions,
+  splitRequest,
 } = require("./commands");
 const {
   isWindowsApp,
@@ -1838,17 +1839,26 @@ async function openProgram(name, check = async () => {}) {
   }
 }
 // Win+S, the name, Enter: Windows search opens its best match.
+const searchHost =
+  /^(?:search(?:host|app|ui)|startmenuexperiencehost|shellexperiencehost)\.exe$/i;
 async function openFromSearch(name, check) {
   activity("open " + name + " through Windows search");
   stepNote("Searching Windows for " + name);
   const before = driver.active();
+  const wasIn = frontApp()?.id || "";
   await check();
-  await ownKeys(() => driver.press("meta+s"));
-  let box = 0;
-  for (let i = 0; i < 30 && !box; i++) {
-    await delay(100);
-    const now = driver.active();
-    if (now && now !== before) box = now;
+  // Win+S closes a search that is open already.
+  let box = searchHost.test(wasIn) ? before : 0;
+  for (let turn = 0; turn < 2 && !box; turn++) {
+    await check();
+    await ownKeys(() => driver.press("meta+s"));
+    for (let i = 0; i < 20 && !box; i++) {
+      await delay(100);
+      const now = driver.active();
+      const id = now && now !== before && frontApp()?.id;
+      // Never type the name into another window that came to the front.
+      if (id === undefined || (id && searchHost.test(id))) box = now;
+    }
   }
   if (!box) throw Error("Windows search didn't open.");
   await delay(350);
@@ -1863,10 +1873,27 @@ async function openFromSearch(name, check) {
   for (let i = 0; i < 40; i++) {
     await delay(150);
     const now = driver.active();
-    if (now && now !== search) {
-      activity("opened " + name + " from Windows search");
-      return;
+    if (!now || now === search) continue;
+    const id = frontApp()?.id || "";
+    if (searchHost.test(id)) continue;
+    // The search closed and the window from before is back: nothing opened,
+    // unless it is a Settings page, which reuses the open window.
+    if (
+      now === before &&
+      !/^(?:systemsettings|applicationframehost)\.exe$/i.test(id)
+    ) {
+      if (i < 20) continue;
+      throw Error("Windows search found no app called " + name + ".");
     }
+    // Without a match, Windows looks the words up on the web instead.
+    if (/^msedge\.exe$/i.test(id) && !/\b(?:edge|browser)\b/i.test(name))
+      throw Error(
+        "There is no app called " +
+          name +
+          " on this PC, so Windows searched the web for it.",
+      );
+    activity("opened " + name + " from Windows search");
+    return;
   }
   const escape = globalShortcut.isRegistered("Escape");
   if (escape) globalShortcut.unregister("Escape");
@@ -2163,6 +2190,37 @@ async function performSingle(task) {
   shortcuts.reset();
   numbers.clear();
   if (task.kind === "clarify") return task.message;
+  if (task.kind === "blank") {
+    await performSingle({
+      kind: "local",
+      step: { action: "open", text: task.app },
+    });
+    if (token !== epoch) throw Error("Cancelled");
+    // Notepad comes back with the notes from last time. Leave those alone.
+    const [front] = await desktop().fresh();
+    if (token !== epoch) throw Error("Cancelled");
+    if (!/^untitled(?: |$)/i.test(front?.title || "")) {
+      // Windows 11's Notepad opens another tab. The older one would ask to
+      // save first, so it gets another window.
+      if (/\\WindowsApps\\/i.test(frontApp()?.executable || ""))
+        await act(
+          [{ action: "press", text: "primary+n", effect: "none" }],
+          true,
+        );
+      else {
+        const before = driver.active();
+        await openProgramDirect(task.app);
+        for (let i = 0; i < 30 && driver.active() === before; i++) {
+          await delay(100);
+          if (token !== epoch) throw Error("Cancelled");
+        }
+        if (driver.active() === before)
+          throw Error("A blank " + appTitle(task.app) + " didn't open.");
+        await delay(200);
+      }
+    }
+    return "Opened a blank " + appTitle(task.app);
+  }
   if (task.kind === "calculation") {
     // Compute locally. Do not use the current contents of a calculator
     // window, which may contain unfinished work from another calculation.
@@ -4430,6 +4488,10 @@ function connect(voiceSession = false) {
       );
     },
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
+    // The service hung up while nothing was going on. The next request opens
+    // a new connection, so there is nothing to tell.
+    asleep: () => (live = null),
+    note: (text) => activity(redact(text)),
     preview: () => visibility?.restore(),
     error: stop,
     status: (text) => {
@@ -4979,7 +5041,12 @@ function scheduleNext(after, ms) {
 // A site goes straight to Chrome. Anything else runs as a command that knows
 // what was just done.
 async function continueChain(text, after, id) {
-  const handled = hub && (await hub.web(text, true));
+  // "Open WhatsApp and search Savi": inside WhatsApp, not on the site that was
+  // searched a minute ago.
+  const app = local(after, config.language);
+  const inside =
+    app?.action === "open" && !browserName(frontApp()?.id) ? app.text : "";
+  const handled = hub && (await hub.web(text, true, !!inside));
   if (id !== chainId || busy || voice) return;
   if (handled) {
     if (handled !== "opened") return dropChain();
@@ -5013,7 +5080,7 @@ function directOpen(text) {
       task.steps[0]?.kind === "local" &&
       task.steps[0].step?.action === "open"
     );
-  return local(neon.splitCommand(text)[0], config.language)?.action === "open";
+  return local(splitRequest(text)[0], config.language)?.action === "open";
 }
 async function run(input, after) {
   if (process.platform === "win32") refreshApplications();
@@ -5033,7 +5100,7 @@ async function run(input, after) {
   let desktopIntent = !isWorkflow(input) && desktopRequest(input);
   if (!desktopIntent && !isWorkflow(input)) {
     input = correctedLaunch(input, config.language);
-    const [head, rest] = neon.splitCommand(input);
+    const [head, rest] = splitRequest(input);
     const firstTask = rest && desktopRequest(head);
     if (rest && (firstTask || local(head, config.language))) {
       desktopIntent = firstTask;
@@ -5194,9 +5261,14 @@ async function run(input, after) {
         return;
       }
       const client = connect();
+      const opened = after && local(after, config.language);
       const request = client.ask(
         after
-          ? `Already done: "${after}". It is on the screen now. Next: ${input}`
+          ? `Already done: "${after}". It is on the screen now.${
+              opened?.action === "open"
+                ? ` Do the next part inside ${appTitle(opened.text)}, not in another app or on the web. If it is still loading, wait and look again.`
+                : ""
+            } Next: ${input}`
           : input,
       );
       // Realtime starts its own epoch synchronously inside ask().

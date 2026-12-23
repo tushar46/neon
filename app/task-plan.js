@@ -1,4 +1,11 @@
-const { declinedAction, local } = require("./commands");
+const {
+  declinedAction,
+  local,
+  folders,
+  knownApp,
+  blankApp,
+  actsInside,
+} = require("./commands");
 const { desktopRequest, clean, join } = require("./desktop-voice");
 const { workspace } = require("./workspace");
 const { semantic } = require("./evidence");
@@ -125,6 +132,12 @@ function tabTask(text, platform, scoped = tabContext(text)) {
       message: "Naye tab mein kaunsi website kholun ya kya search karun?",
     };
 }
+// One name in "open Notepad and Chrome". A name Neon only hopes to find through
+// Windows search is not enough: "type 30 words" is something to do.
+const listedApp = (task, platform) =>
+  task?.step?.action === "open" &&
+  !actsInside.test(task.step.text) &&
+  (folders.includes(task.step.text) || knownApp(task.step.text, platform));
 function planRequest(input, platform = process.platform) {
   if (
     !["win32", "darwin"].includes(platform) ||
@@ -143,6 +156,8 @@ function planRequest(input, platform = process.platform) {
   const scope = tabContext(text);
   const tab = scope && tabTask(text, platform, scope);
   if (tab) return tab;
+  const blank = platform === "win32" && blankApp(text);
+  if (blank) return { kind: "blank", app: blank };
   const maps = mapSearch(text);
   if (maps) return { kind: "new_tab", destination: maps };
   const math = calculation(text);
@@ -220,6 +235,7 @@ function planRequest(input, platform = process.platform) {
       /^(?:open|launch) /.test(text) || / (?:kholo|khol do|खोलो)$/u.test(text);
     if (list) {
       const apps = parts.map((p) =>
+        // "…and open OBS": an app by their own words, known here or not.
         part(
           "open " +
             p
@@ -228,7 +244,14 @@ function planRequest(input, platform = process.platform) {
           platform,
         ),
       );
-      if (apps.every((t) => t?.step?.action === "open")) return build(apps);
+      if (
+        apps.every(
+          (t, i) =>
+            listedApp(t, platform) ||
+            (t?.step?.action === "open" && /^(?:open|launch) /.test(parts[i])),
+        )
+      )
+        return build(apps);
     }
   }
   if (parts.length < 2 || parts.some((p) => !p.trim())) return;
@@ -254,6 +277,7 @@ function heading(task) {
     return task.gesture.replace("_", " ") + " · " + task.label;
   if (task.kind === "browser_control")
     return task.op === "reload" ? "Reload page" : task.op + " video";
+  if (task.kind === "blank") return "Open a blank " + task.app;
   if (task.kind === "calculation") return "Calculate " + task.expression;
   if (task.kind === "workspace")
     return "Arrange " + task.slots.map((s) => s.site || s.app).join(", ");

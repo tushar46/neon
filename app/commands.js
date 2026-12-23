@@ -5,6 +5,7 @@ const { shortcut } = require("./shortcuts");
 const { tabCommand, validateTab } = require("./browser-tabs");
 const { windowsApps, isWindowsApp, closestApp } = require("./windows-apps");
 const { searchable } = require("./start-search");
+const { describesText } = require("./dictation");
 // Windows: an app Neon doesn't list may still be installed under a longer
 // name, or be found by Windows search. Sites and YouTube open as pages.
 // A listed website wins over an app that only shares a word with it: YouTube
@@ -286,6 +287,44 @@ function local(input, language, platform = process.platform) {
     ? plainLocal(inside, language, platform)
     : undefined;
 }
+// What people do inside an app they just opened: "type …", "search …".
+const inside =
+  "type|write|dictate|search|find|look|send|message|text|call|dial|reply|play|pause|click|press|tap|select|make|create|add|draw|calculate|paste|copy|save|delete|go|scroll|show|tell|ask|do|fill|enter|put|set|turn|close|likho|dhundo|dhoondo|bhejo|chalao|banao";
+const actsInside = new RegExp(`^(?:${inside}) \\S`, "i");
+const knownApp = (name, platform) =>
+  Object.hasOwn(programs, name) || (platform === "win32" && isWindowsApp(name));
+// "Open WhatsApp search Savi": two requests with no "and" between them. Only
+// when the first is an app on this PC and all of it together is not.
+function splitRequest(input, platform = process.platform) {
+  const parts = splitCommand(input);
+  // "…and in it type hello": what was opened first is in front already.
+  if (parts[1])
+    return [
+      parts[0],
+      parts[1].replace(
+        /^(?:in it|inside it|there|usme(?:in)?|isme(?:in)?|wahan|उसमें|इसमें),? (?=\S)/iu,
+        "",
+      ),
+    ];
+  if (platform !== "win32") return parts;
+  const m = new RegExp(
+    `^((?:open|launch|start) (?:up )?(?:(?:my|the) )?(.{2,40}?)(?: app)?),? ((?:${inside}) \\S.*)$`,
+    "is",
+  ).exec(parts[0].trim());
+  if (!m || !knownApp(appName(m[2]), platform)) return parts;
+  const whole = parts[0].trim().replace(/^\S+ /, "").toLowerCase();
+  return installedApp(appName(whole)) ? parts : [m[1], m[3]];
+}
+// "A blank Notepad", "Notepad blank": the app, with nothing in it yet.
+function blankApp(text) {
+  const m =
+    /^(?:open|launch|start) (?:up )?(?:(?:a|an|the|my|one) )?(?:(new|blank|empty|fresh) )?(.+?)(?: app)?(?: (new|blank|empty|fresh))?(?: (?:file|document|page|note|window))?$/i.exec(
+      windowsLaunch(spoken(text)),
+    );
+  return m && (m[1] || m[3]) && appName(m[2]) === "notepad"
+    ? "notepad"
+    : undefined;
+}
 // Windows: "open <name>" that nothing else understood opens the closest
 // installed app or goes to Windows search.
 function plainLocal(input, language, platform) {
@@ -294,6 +333,7 @@ function plainLocal(input, language, platform) {
   const text = spoken(
     require("./neon-commands").translateCommand(input, platform),
   );
+  if (splitRequest(text, platform)[1]) return undefined;
   const open =
     /^open (?:up )?(?:(?:my|the) )?([a-z\d .+&'-]+?)(?: (app|application|program))?$/i.exec(
       windowsLaunch(text),
@@ -302,12 +342,16 @@ function plainLocal(input, language, platform) {
   const name = appName(open[1]);
   if (folders.includes(name) || /^(?:app|up|it|this|that)$/.test(name))
     return undefined;
+  const blank = blankApp(text);
+  if (blank) return { action: "open", text: blank };
   const found = windowsOpenable(name);
   return found ? { action: "open", text: found } : undefined;
 }
 function exactLocal(input, language, platform = process.platform) {
   input = require("./neon-commands").translateCommand(input, platform);
   const typed = /^type ([\s\S]+)$/i.exec(input.trimStart());
+  // "Type 30 random words": the AI writes them first.
+  if (typed && describesText(typed[1])) return undefined;
   if (typed && typed[1].trim()) return { action: "type", text: typed[1] };
   const label = /^label ([\s\S]+)$/i.exec(input.trim());
   if (label) return { action: "label", text: label[1], x: 500, y: 400 };
@@ -456,7 +500,7 @@ function declinedAction(input) {
 // Keep the original casing and wording of the work after a spoken launch.
 // Recognition alone does not run anything.
 function launchRequest(input, language, platform = process.platform) {
-  const [head, remaining] = splitCommand(input);
+  const [head, remaining] = splitRequest(input, platform);
   const step = local(head, language, platform);
   if (step?.action === "open") return { step, remaining };
 }
@@ -730,6 +774,10 @@ module.exports = {
   correctedLaunch,
   declinedAction,
   launchRequest,
+  splitRequest,
+  blankApp,
+  actsInside,
+  knownApp,
   chineseCommands,
   spoken,
   withoutCommandPrefix,

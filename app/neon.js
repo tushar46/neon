@@ -541,7 +541,7 @@ function start(adapter) {
   }
   let lastSite,
     expires = 0;
-  async function web(text, chained = false) {
+  async function web(text, chained = false, inApp = false) {
     if (
       require("./commands").declinedAction(text) ||
       adapter.personal?.(text) ||
@@ -551,7 +551,10 @@ function start(adapter) {
       (windows && require("./media").mediaRequest(text))
     )
       return false;
-    const dest = search(text, Date.now() < expires ? lastSite : undefined);
+    const dest = search(
+      text,
+      !inApp && Date.now() < expires ? lastSite : undefined,
+    );
     if (!dest) return false;
     // "Open YouTube" opens the YouTube app when it is installed.
     if (

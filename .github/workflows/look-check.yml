@@ -1,45 +1,26 @@
-name: Look check
+name: Voice check
 on:
   push:
     branches: [voice-check]
 permissions:
   contents: read
 jobs:
-  look:
+  voice:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - shell: pwsh
-        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-        continue-on-error: true
       - shell: cmd
-        timeout-minutes: 3
-        run: npx electron scripts/check-look.js pictures
-      - shell: pwsh
-        if: always()
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-          $how = New-Object System.Drawing.Imaging.EncoderParameters 1
-          $how.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 90L
-          Get-ChildItem pictures/*.png | ForEach-Object {
-            $m = New-Object System.IO.MemoryStream
-            [System.Drawing.Image]::FromFile($_.FullName).Save($m, $codec, $how)
-            $t = [Convert]::ToBase64String($m.ToArray())
-            for ($i = 0; $i -lt $t.Length; $i += 4000) { "PIC $($_.BaseName) " + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
-          }
-  update:
+        timeout-minutes: 5
+        env: { NEON_CHECK_LOG: 1 }
+        run: npx electron scripts/check-voice.js
+  tests:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm version 1.12.9 --no-git-tag-version
-      - run: npx electron-builder --win nsis --x64 --publish never
-      - shell: pwsh
-        timeout-minutes: 8
-        run: ./scripts/zz-update.ps1
+      - run: npm test
