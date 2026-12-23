@@ -2,6 +2,11 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.12.2](https://github.com/tushar46/neon/releases/tag/v1.12.2) — Excel typing
+
+- Office apps keep typing when focus moves to their own editor.
+- A failed background press falls back to a real click.
+
 ## [1.12.1](https://github.com/tushar46/neon/releases/tag/v1.12.1) — Gmail and Chrome tabs
 
 - Browsers always get real clicks, even in background mode.

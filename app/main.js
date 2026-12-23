@@ -70,6 +70,7 @@ const passwords =
 const { createBackgroundClicker } = require("./background-click");
 const backgroundClicks =
   process.platform === "win32" ? createBackgroundClicker() : null;
+const office = /^(?:excel|winword|powerpnt|onenote)\.exe$/i;
 // Where Neon's own pointer last was in background mode, for its glide.
 let neonPointer = null;
 const background = () => !!backgroundClicks && config?.backgroundMode === true;
@@ -2633,7 +2634,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         throw Error("Paused · You took control");
       if (keys && observedWindow && target !== observedWindow)
         throw new Changed();
-      const field =
+      let field =
         keys && process.platform === "win32" ? driver.focusedControl?.() : null;
       const checkKeys = async () => {
         if (
@@ -2647,11 +2648,19 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         if (process.platform === "win32") {
           if (!driver.active())
             await waitForWindow(driver.active, target, check, delay);
-          if (
-            driver.active() !== target ||
-            (field && driver.focusedControl() !== field)
-          )
+          if (driver.active() !== target)
             throw new Changed(tr("Paused · The target changed. Ask again."));
+          // Office moves focus as you type: Excel opens its cell editor on
+          // the first key. The same Office window, with no takeover (checked
+          // above), is still the right place. Anywhere else a focus change
+          // stops typing.
+          const now = field && driver.focusedControl();
+          if (now && now !== field) {
+            if (!office.test(String(frontApp()?.id)))
+              throw new Changed(tr("Paused · The target changed. Ask again."));
+            activity("focus moved inside Office while typing");
+            field = now;
+          }
         }
       };
       let before =
@@ -3307,7 +3316,13 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         claim(before.target?.control);
         // A press that never answered may still have happened.
         inputSent = true;
-        const pressed = await backgroundClicks.press(physical, signal);
+        const pressed = await backgroundClicks
+          .press(physical, signal)
+          .catch((error) => {
+            if (signal.aborted) throw error;
+            activity("background press failed: " + String(error?.message));
+            return false;
+          });
         if (token !== epoch) throw Error("Cancelled");
         if (!pressed) {
           // Windows can't press this control. Click it the usual way and
