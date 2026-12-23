@@ -169,6 +169,12 @@ setTimeout(() => {
   say("FAIL The voice checks took longer than two minutes.");
   end(1);
 }, 120000).unref();
+// Electron would show a message box and wait for a click on it.
+for (const event of ["uncaughtException", "unhandledRejection"])
+  process.on(event, (error) => {
+    say("FAIL " + (error?.stack || error));
+    end(1);
+  });
 
 // Where this process hangs, if it does.
 if (process.env.NEON_CHECK_LOG) {

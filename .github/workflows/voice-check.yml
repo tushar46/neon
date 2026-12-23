@@ -8,6 +8,10 @@ jobs:
   voice:
     runs-on: windows-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [check-voice, tmp-reader, tmp-ocr]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,7 +19,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx electron scripts/check-voice.js
+      - shell: cmd
         timeout-minutes: 4
         env:
           NEON_CHECK_LOG: 1
+        run: |
+          node_modules\electron\dist\electron.exe scripts\${{ matrix.script }}.js > out.txt 2>&1
+          echo EXIT %errorlevel% >> out.txt
+      - if: always()
+        shell: cmd
+        run: type out.txt
