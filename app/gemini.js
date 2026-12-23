@@ -800,11 +800,15 @@ class Gemini {
       const batch = turn.deferred.concat(e.calls || []);
       delete turn.deferred;
       if (!turn.heard?.trim()) turn.declined = true;
+      turn.callOver = !!e.done;
       return this.execute(turn, [
         ...new Map(batch.map((c) => [c.id, c])).values(),
       ]);
     }
-    if (e.calls?.length) return this.execute(turn, e.calls);
+    if (e.calls?.length) {
+      turn.callOver = false;
+      return this.execute(turn, e.calls);
+    }
     // The explicit boundary and grace interval above are enough for a
     // complete local navigation instruction. No extra inference round.
     if (
@@ -823,6 +827,7 @@ class Gemini {
       // generating a follow-up. The router folds the calls into response.done.
       if (turn.toolTurn) {
         turn.toolTurn = false;
+        turn.callOver = true;
         return;
       }
       if (turn.pending) return;
@@ -976,7 +981,7 @@ class Gemini {
       };
     turn.desktop = spelled(turn.desktop, calls);
     turn.pending = new Set(calls.map((c) => c.id));
-    turn.toolTurn = this.direct;
+    turn.toolTurn = this.direct && !turn.callOver;
     turn.rounds += Math.max(1, calls.length);
     for (const id of turn.pending) this.seen.add(id);
     this.deadline(turn);
@@ -1083,7 +1088,7 @@ class Gemini {
     if (this.turn !== turn) return;
     this.deadline(turn);
     const ask = `No input was sent: no control named ${JSON.stringify(label)} was found by name. Look at this image. If you can see what the user means, call desktop once and click its exact position. If not, ask one short question.`;
-    if (calls.length) turn.toolTurn = this.direct;
+    if (calls.length) turn.toolTurn = this.direct && !turn.callOver;
     for (const message of calls.length
       ? this.wire.results(
           calls.map((c, i) => ({
@@ -1230,7 +1235,7 @@ class Gemini {
         );
       turn.rejectedTool = true;
       turn.rounds += calls.length;
-      turn.toolTurn = this.direct;
+      turn.toolTurn = this.direct && !turn.callOver;
       for (const id of ids) this.seen.add(id);
       const output = /^Unsupported (?:app|shortcut)$/.test(error.message)
         ? "No input was sent. Use the exact supported app name or click the matching visible control instead. Do not use Run or type shell commands. If the target is ambiguous, ask one short question."
@@ -1296,7 +1301,7 @@ class Gemini {
     const dispatched = [];
     if (actions.length) turn.skipped = repeat;
     turn.pending = ids;
-    turn.toolTurn = this.direct;
+    turn.toolTurn = this.direct && !turn.callOver;
     turn.rounds += calls.length;
     for (const id of ids) this.seen.add(id);
     const results = [];

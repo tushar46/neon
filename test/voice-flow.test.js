@@ -66,6 +66,9 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     playing: false,
     // How many tabs Chrome has.
     tabs: 2,
+    // How often Neon looks before the address bar is open after Ctrl+L.
+    bar: false,
+    late: 0,
     frame: () =>
       "data:image/jpeg;base64," +
       Buffer.from(
@@ -109,6 +112,7 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     press: (key) => {
       if (key === "primary+v") return driver.type(clipboard);
       state.keys.push(key);
+      state.bar = key === "primary+l";
       if (key === "enter" && typed) show(typed);
       if (key === "primary+t") {
         state.tabs++;
@@ -277,7 +281,15 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
       frontApp: () => ({ id: front()?.app || "explorer.exe" }),
     },
     "./controls/windows": {
-      tabReader: () => ({ prepare() {}, read: async () => ({ tabs: [] }) }),
+      tabReader: () => ({
+        prepare() {},
+        // A page that is still loading lets the address bar open late.
+        read: async (probe) => ({
+          tabs: [],
+          address:
+            probe === "address" && state.bar && --state.late < 0 ? "bar" : null,
+        }),
+      }),
     },
     "./controls/review": {
       ...load("./controls/review"),
@@ -550,6 +562,62 @@ test("the next song goes into the tab that plays one now", async (t) => {
     "enter",
   ]);
   assert.deepEqual(pc.started, []);
+});
+
+test("a page that is still loading never swallows the next address", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("YouTube")] });
+  const url = "https://www.youtube.com/results?search_query=lofi%20beats";
+  pc.late = 7;
+  await pc.say("Search YouTube for lofi beats", "");
+  assert.deepEqual(pc.keys, ["primary+l", url, "enter"]);
+  assert.equal(pc.late, -1);
+  assert.deepEqual(pc.started, []);
+  // It never opens. A new tab does.
+  pc.keys.length = 0;
+  pc.late = Infinity;
+  await pc.say("Search YouTube for lofi beats", "");
+  assert.deepEqual(pc.keys, ["primary+l"]);
+  assert.deepEqual(pc.started, [["--new-tab", url]]);
+  // The AI hears what happened to its own steps.
+  pc.keys.length = 0;
+  await pc.say("Take me to the page with my orders", [
+    { action: "press", text: "ctrl+l", effect: "none" },
+    { action: "type", text: "example.com/orders", effect: "none" },
+    { action: "press", text: "enter", effect: "none" },
+  ]);
+  assert.deepEqual(pc.keys, ["ctrl+l"]);
+});
+
+test("a voice turn ends when Google closed the one with the steps early", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Inbox")] });
+  const { ws, bot } = pc;
+  const answered = () => ws.sent.some((m) => m.toolResponse);
+  ws.message({ voiceActivity: { type: "ACTIVITY_START" } });
+  ws.message({
+    serverContent: { inputTranscription: { text: "Write my city here" } },
+  });
+  ws.message({ voiceActivity: { type: "ACTIVITY_END" } });
+  ws.message({
+    toolCall: {
+      functionCalls: [
+        {
+          id: "city",
+          name: "desktop",
+          args: { steps: [{ action: "type", text: "Pune", effect: "none" }] },
+        },
+      ],
+    },
+  });
+  // The steps still wait for the last words when this comes.
+  ws.message({ serverContent: { turnComplete: true } });
+  for (let i = 0; !answered() && i < 200; i++) await settle(15);
+  assert.deepEqual(pc.keys, ["Pune"]);
+  assert.ok(bot.turn);
+  // Nothing more to say.
+  ws.message({ serverContent: { turnComplete: true } });
+  await settle(15);
+  assert.equal(bot.turn, null);
+  assert.equal(pc.ended.length, 1);
 });
 
 test("keys chosen from an old picture never go to a window that came up since", async (t) => {

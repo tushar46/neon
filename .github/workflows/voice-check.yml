@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [check-voice, tmp-youtube]
+        run: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,7 +24,7 @@ jobs:
         env:
           NEON_CHECK_LOG: 1
         run: |
-          call npx electron scripts\${{ matrix.script }}.js > out.txt 2>&1
+          call npx electron scripts\check-voice.js > out.txt 2>&1
           echo EXIT %errorlevel% >> out.txt
       - if: always()
         shell: cmd

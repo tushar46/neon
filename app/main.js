@@ -3786,6 +3786,12 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         } finally {
           if (sendEscape && token === epoch && (busy || voice)) watchEscape();
         }
+        if (
+          steps[index + 1]?.action === "type" &&
+          /^(?:(?:primary|ctrl)\+l|alt\+d)$/i.test(s.text) &&
+          (await addressBarOpen(check)) === false
+        )
+          throw Error("The address bar did not open. Nothing was typed");
       }
       if (a === "type" && driver.gnome && !(await driver.typable(s.text)))
         // Terminals paste from the selection, other apps from the clipboard.
@@ -4787,6 +4793,25 @@ ipcMain.on("next", (event, act) => {
 // that tab, or just comes to the front ("focused") when only the site was asked
 // for. False means open a new tab as usual. `inTurn`: part of the running
 // request, not one of its own.
+// Browsers offer a shortcut to the page first. One that is still loading
+// passes Ctrl+L on late, and an address typed before that is lost in the page.
+// False when the address bar stays away, null when nobody can tell.
+async function addressBarOpen(check) {
+  const browser = process.platform === "win32" && browserName(frontApp()?.id);
+  if (!browser || browser === "firefox") return null;
+  const started = performance.now();
+  let open = null;
+  for (let i = 0; i < 30 && performance.now() - started < 4000; i++) {
+    if (i) await delay(100);
+    const view = await tabReader.read("address");
+    await check();
+    if (view) open = !!view.address;
+    if (open) break;
+  }
+  const ms = Math.round(performance.now() - started);
+  if (!open || ms > 400) activity(`address bar open=${open} after ${ms} ms`);
+  return open;
+}
 async function reusePage(url, inTurn = false) {
   if (
     process.platform !== "win32" ||
