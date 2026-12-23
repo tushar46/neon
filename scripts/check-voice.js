@@ -137,7 +137,7 @@ function boot(state) {
       `
       config = { provider: "gemini", reviewMode: "never", language: "auto" };
       bar = state.bar;
-      visibility = { park: () => false, restore() {} };
+      visibility = state.visibility;
       hub = state.hub;
       grab = async () => state.frame();
       const wasActivity = activity, wasFinish = finish, wasStop = stop;
@@ -227,6 +227,7 @@ app.whenReady().then(async () => {
       getBounds: () => ({ x: 0, y: 0, width: 10, height: 10 }),
     }),
     hub: quiet(),
+    visibility: quiet({ park: () => false }),
     frame: picture,
   };
   let failed = 0,

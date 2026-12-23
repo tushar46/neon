@@ -1431,7 +1431,7 @@ function stop(message = "") {
   choice.clear();
   lastLaunch = undefined;
   pendingPlan = null;
-  tabReader?.stop();
+  tabReader?.cancel();
   dropChain();
   numbers.clear();
   shortcuts.reset();
@@ -2920,9 +2920,11 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           : await guard.before(s, check, {
               retargeted,
               claim,
+              // Hands-free, a label read twice from the picture is as good as
+              // the AI's own point. Paying and erasing still ask.
               requireReview:
-                s.visualOnly === true ||
-                (!!resolveStep && reviewMode() !== "never") ||
+                (reviewMode() !== "never" &&
+                  (s.visualOnly === true || !!resolveStep)) ||
                 askNext,
               usePointer:
                 process.platform === "win32" ||
@@ -4135,7 +4137,7 @@ function connect(voiceSession = false) {
   let settled;
   function prepare() {
     if (process.platform === "win32") refreshApplications();
-    if (tabReader && browserName(frontApp()?.id)) tabReader.prepare();
+    tabReader?.prepare();
     if (!reviewing() && visibility.park()) {
       presence?.setToolTip(voice ? listeningTip() : tr("Neon · Working"));
       settled = delay(55);
@@ -4234,6 +4236,8 @@ function connect(voiceSession = false) {
       lastHeard = { text: "", at: 0 };
       // "Pause" depends on what is in front. Look while the person talks.
       if (process.platform === "win32") desktop().list({ fresh: true });
+      // "Click on Save" needs the reader. Its start takes a while.
+      tabReader?.prepare();
     },
     heard: (text) => {
       if (!voice || reviewing()) return;
@@ -5188,6 +5192,12 @@ else
     activity = createActivityLog(
       path.join(app.getPath("userData"), "neon-activity.log"),
     );
+    // Electron holds everything behind a message box until someone clicks it.
+    // Write the error down instead and keep listening.
+    process.on("uncaughtException", (error) => {
+      activity("crash " + redact(String(error?.stack || error)).slice(0, 900));
+      if (busy) stop(tr("Something went wrong. Try again."));
+    });
     learning.init(
       path.join(app.getPath("userData"), "neon-learning.enc"),
       safeStorage,

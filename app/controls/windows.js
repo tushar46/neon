@@ -406,10 +406,10 @@ public sealed class ActiveWindow {
 $line = [Console]::ReadLine()
 if ($null -eq $line) { exit 0 }
 $request = ConvertFrom-Json -InputObject $line
-$view = [ActiveWindow]::new($request.self)
 if ($request.tabs -or $request.lookup) {
   while ($null -ne $request) {
     try {
+      $view = [ActiveWindow]::new($request.self)
       if ($request.lookup) {
         if ($request.window) {
           if ($request.window -cne $view.window) { throw 'changed' }
@@ -438,9 +438,9 @@ if ($request.tabs -or $request.lookup) {
     $line = [Console]::ReadLine()
     if ($null -eq $line) { exit 0 }
     $request = ConvertFrom-Json -InputObject $line
-    $view = [ActiveWindow]::new($request.self)
   }
 }
+$view = [ActiveWindow]::new($request.self)
 if ($request.window) {
   if ($request.window -cne $view.window) { exit 1 }
   $view.Probe($request.x, $request.y)
@@ -657,23 +657,55 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
   };
 }
 
+// Compiling the helper takes two seconds, and longer on a busy PC. A read that
+// is cancelled or takes too long only stops waiting: its late answer is thrown
+// away and the helper goes on. Starting over would cost the next read the same
+// wait, so on a slow PC no read would ever get an answer.
+const STARTING = 20000;
+const HUNG = 1500;
+const IDLE = 10 * 60000;
+
 // Start compilation on a partial utterance, without inspecting any window.
-// Keep the reader warm for consecutive tabs. It never issues input itself.
-function tabReader() {
-  let child, pending, timer;
-  function stop() {
-    clearTimeout(timer);
-    const running = child;
-    child = null;
+// Keep the reader warm for the next requests. It never issues input itself.
+function tabReader(open = () => openHelper(spawn)) {
+  let child, opened, warm, active, idle, hung;
+  let queue = [];
+
+  function settle(job, value) {
+    if (!job) return;
+    clearTimeout(job.timeout);
+    job.signal?.removeEventListener("abort", job.cancel);
+    job.resolve(value);
+  }
+  function close() {
+    clearTimeout(idle);
+    clearTimeout(hung);
+    const running = child,
+      job = active;
+    child = active = null;
     running?.kill();
-    pending?.(null);
+    settle(job, null);
+  }
+  function stop() {
+    const jobs = queue;
+    queue = [];
+    close();
+    for (const job of jobs) settle(job, null);
+  }
+  // Only what the helper was busy with is lost.
+  function restart() {
+    close();
+    if (queue.length) prepare();
+    pump();
   }
   function prepare() {
-    clearTimeout(timer);
+    clearTimeout(idle);
     if (!child) {
-      const running = (child = openHelper(spawn));
+      const running = (child = open());
+      opened = performance.now();
+      warm = false;
       const failed = () => {
-        if (running === child) stop();
+        if (running === child) restart();
       };
       running.on("error", failed).on("exit", failed);
       running.stdin.on("error", failed);
@@ -681,35 +713,65 @@ function tabReader() {
         .createInterface({ input: running.stdout })
         .on("line", (line) => {
           if (running !== child) return;
+          let value;
           try {
-            pending?.(JSON.parse(line));
+            value = JSON.parse(line);
           } catch {
-            failed();
+            return failed();
           }
+          clearTimeout(hung);
+          warm = true;
+          const job = active;
+          active = null;
+          settle(job, value);
+          pump();
         });
     }
-    timer = setTimeout(stop, 30000);
-    timer.unref();
+    idle = setTimeout(stop, IDLE);
+    idle.unref();
+  }
+  // One request at a time. Its answer is the next line.
+  function pump() {
+    if (active || !child) return;
+    active = queue.shift();
+    if (active) child.stdin.write(JSON.stringify(active.request) + "\n");
+  }
+  function giveUp(job) {
+    if (job.left) return;
+    job.left = true;
+    settle(job, null);
+    if (job !== active) {
+      queue = queue.filter((other) => other !== job);
+      return;
+    }
+    // A single provider call can block for good. Only that is worth a restart.
+    clearTimeout(hung);
+    hung = setTimeout(
+      restart,
+      warm ? HUNG : Math.max(HUNG, opened + STARTING - performance.now()),
+    );
+    hung.unref();
   }
   function query(request, signal, limit = 3500) {
-    if (signal?.aborted || pending) return Promise.resolve(null);
+    if (signal?.aborted) return Promise.resolve(null);
     prepare();
     return new Promise((resolve) => {
-      const timeout = setTimeout(stop, limit);
-      signal?.addEventListener("abort", stop, { once: true });
-      pending = (value) => {
-        clearTimeout(timeout);
-        signal?.removeEventListener("abort", stop);
-        pending = null;
-        resolve(value);
-      };
-      child.stdin.write(JSON.stringify(request) + "\n");
+      const job = { request, signal, resolve };
+      job.cancel = () => giveUp(job);
+      job.timeout = setTimeout(job.cancel, limit);
+      signal?.addEventListener("abort", job.cancel, { once: true });
+      queue.push(job);
+      pump();
     });
   }
   function read(probe, header = false) {
     return query({ self: process.pid, tabs: true, probe, header });
   }
-  return { prepare, read, query, stop };
+  // Nobody waits for an answer any more. The helper itself stays.
+  function cancel() {
+    for (const job of [active, ...queue]) if (job) giveUp(job);
+  }
+  return { prepare, read, query, cancel, stop };
 }
 // Reuse only the read-only process within a command. A new ActiveWindow
 // and hit test are required for every lookup. Invokes stay one-shot.
