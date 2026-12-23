@@ -128,41 +128,46 @@ function browserControl(text) {
 }
 
 function tabWords(text) {
-  return text
-    .replace(/^(?:would|can|could) you (?:please )?/, "")
-    .replace(
-      /^(open|create|add|launch|make) (?:one more|another|an additional) tab\b/,
-      "$1 a new tab",
-    )
-    .replace(/^go to (?:a )?new tab\b/, "new tab")
-    .replace(
-      /^(?:(open|create|add|launch|make) (?:a )?|a )?fresh tab\b/,
-      "new tab",
-    )
-    .replace(/(?:^| )(?:एक और|ek aur) (?:tab|टैब|टेब)(?= |$|,)/gu, " new tab")
-    .replace(
-      /(?:^| )(?:new|naya|nayi|naye|नया|नए|नये|नई|नयी|न्यू) (?:browser|ब्राउज़र) (?:tab|टैब)(?= |$|,)/gu,
-      " new tab",
-    )
-    .replace(/^(?:abre (?:una )?|abrir (?:una )?)?nueva pestaña$/u, "new tab")
-    .replace(/(?:गूगल )?क्रोम/gu, "chrome")
-    .replace(/\bgoogle chrome\b/g, "chrome")
-    .replace(
-      /(?:^| )(?:new|nay[ai]|naye|nai|nayee|naya sa|नया|नए|नये|नई|नयी|न्यू)\s+(?:tab|टैब|टेब)(?= |$|,)/gu,
-      " new tab",
-    )
-    .replace(/new tab, +/g, "new tab ")
-    .replace(/(?:^| )एक (?=new tab)/gu, " ek ")
-    .replace(
-      /(^chrome|^edge|^firefox|^brave|^safari|new tab) (?:में|मे|पर|पे)(?= |$)/gu,
-      "$1 mein",
-    )
-    .replace(
-      /(?:^| )(?:खोलो|खोलिए|खोल ?(?:दो|दे|लो|दीजिए)|ओपन कर ?(?:दो|दे|लो)|ओपन करो|open ka?r ?(?:do|de|lo)|khol ?(?:lo|do|de|dena|dijiye)|kholo)(?= |$|,)/gu,
-      " kholo",
-    )
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    text
+      .replace(/^(?:would|can|could) you (?:please )?/, "")
+      .replace(
+        /^(open|create|add|launch|make) (?:one more|another|an additional) tab\b/,
+        "$1 a new tab",
+      )
+      .replace(/^go to (?:a )?new tab\b/, "new tab")
+      .replace(/^(?:one more|another|a new) tab$/, "new tab")
+      // "Open new tab, new one": people repeat themselves.
+      .replace(/\b(new tab),? (?:a )?(?:new one|one more|another one)$/, "$1")
+      .replace(
+        /^(?:(open|create|add|launch|make) (?:a )?|a )?fresh tab\b/,
+        "new tab",
+      )
+      .replace(/(?:^| )(?:एक और|ek aur) (?:tab|टैब|टेब)(?= |$|,)/gu, " new tab")
+      .replace(
+        /(?:^| )(?:new|naya|nayi|naye|नया|नए|नये|नई|नयी|न्यू) (?:browser|ब्राउज़र) (?:tab|टैब)(?= |$|,)/gu,
+        " new tab",
+      )
+      .replace(/^(?:abre (?:una )?|abrir (?:una )?)?nueva pestaña$/u, "new tab")
+      .replace(/(?:गूगल )?क्रोम/gu, "chrome")
+      .replace(/\bgoogle chrome\b/g, "chrome")
+      .replace(
+        /(?:^| )(?:new|nay[ai]|naye|nai|nayee|naya sa|नया|नए|नये|नई|नयी|न्यू)\s+(?:tab|टैब|टेब)(?= |$|,)/gu,
+        " new tab",
+      )
+      .replace(/new tab, +/g, "new tab ")
+      .replace(/(?:^| )एक (?=new tab)/gu, " ek ")
+      .replace(
+        /(^chrome|^edge|^firefox|^brave|^safari|new tab) (?:में|मे|पर|पे)(?= |$)/gu,
+        "$1 mein",
+      )
+      .replace(
+        /(?:^| )(?:खोलो|खोलिए|खोल ?(?:दो|दे|लो|दीजिए)|ओपन कर ?(?:दो|दे|लो)|ओपन करो|open ka?r ?(?:do|de|lo)|khol ?(?:lo|do|de|dena|dijiye)|kholo)(?= |$|,)/gu,
+        " kholo",
+      )
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 function tabContext(text) {
   if (!/(?:tab|टैब|टेब)/u.test(text)) return;

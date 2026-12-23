@@ -25,22 +25,46 @@ function chrome() {
   }
   throw Error("Chrome installation not found.");
 }
+// With two or more profiles Chrome can start on "Who's using Chrome?" and wait
+// there. Name the profile used last, so it opens straight away.
+function chromeProfile(folder = process.env.LOCALAPPDATA) {
+  try {
+    const file = path.join(
+      folder,
+      "Google",
+      "Chrome",
+      "User Data",
+      "Local State",
+    );
+    const { profile } = JSON.parse(fs.readFileSync(file, "utf8"));
+    const names = Object.keys(profile.info_cache);
+    if (names.length > 1 && names.includes(profile.last_used))
+      return ["--profile-directory=" + profile.last_used];
+  } catch {
+    // Chrome never ran here, or keeps its data elsewhere.
+  }
+  return [];
+}
+// Windows: start Chrome, or hand the page to the Chrome that is running.
+function startChrome(args = []) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(chrome(), [...chromeProfile(), ...args], {
+      stdio: "ignore",
+      detached: true,
+    });
+    child.once("error", reject);
+    child.once("spawn", () => {
+      child.unref();
+      resolve();
+    });
+  });
+}
 // Open a page in Chrome and say where it opened. chrome() only knows the
 // Windows install folders. macOS finds Chrome by name, and without Chrome the
 // page opens in the default browser, as it does on Linux.
 async function openPage(url, platform = process.platform) {
   if (platform === "win32") {
-    await new Promise((resolve, reject) => {
-      const child = spawn(chrome(), ["--new-tab", url], {
-        stdio: "ignore",
-        detached: true,
-      });
-      child.once("error", reject);
-      child.once("spawn", () => {
-        child.unref();
-        resolve();
-      });
-    });
+    await startChrome(["--new-tab", url]);
     return "Chrome";
   }
   if (platform === "darwin")
@@ -799,4 +823,6 @@ module.exports = {
   splitCommand,
   followUp,
   chrome,
+  chromeProfile,
+  startChrome,
 };

@@ -1,7 +1,7 @@
 // Electron-free port of the action loop in main.js. Positions use the space
 // of screen.bounds() and screen.cursor(), which must match driver.move().
 const { setTimeout: sleep } = require("node:timers/promises");
-const { validate } = require("../commands");
+const { validate, webActions } = require("../commands");
 const {
   pointerMode,
   movedDuringAction,
@@ -9,10 +9,11 @@ const {
 } = require("../input-guard");
 const { createOpen } = require("./open");
 
-// Both need Electron (desktop capture and the image clipboard).
+// These need Electron (desktop capture, the image clipboard, the browser).
 const unsupported = [
   "copy_region",
   "record",
+  ...webActions,
   ...require("../task-files").fileActions,
   ...require("../window-control").operations,
 ];

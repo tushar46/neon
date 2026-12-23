@@ -7,15 +7,21 @@ const { windowsApps, isWindowsApp, closestApp } = require("./windows-apps");
 const { searchable } = require("./start-search");
 // Windows: an app Neon doesn't list may still be installed under a longer
 // name, or be found by Windows search. Sites and YouTube open as pages.
-function windowsOpenable(name) {
+// A listed website wins over an app that only shares a word with it: YouTube
+// isn't YouTube Music, Amazon isn't Amazon Music, Google isn't Google Chrome.
+function installedApp(name) {
   if (isWindowsApp(name)) return name;
   const near = closestApp(name);
-  if (near) return near;
-  if (
-    /^(?:youtube|google|you tube)$/.test(name) ||
-    require("./sites").page(name)
-  )
-    return undefined;
+  if (!near || !require("./sites").page(name)) return near;
+  return near.replace(/ (?:app|beta|desktop|for windows)$/, "").endsWith(name)
+    ? near
+    : undefined;
+}
+function windowsOpenable(name) {
+  const app = installedApp(name);
+  if (app) return app;
+  const sites = require("./sites");
+  if (sites.page(name) || sites.address(name)) return undefined;
   return searchable(name)?.toLowerCase();
 }
 const windows = require("./window-control");
@@ -45,7 +51,10 @@ const aliases = {
   "web browser": "browser",
   "default browser": "browser",
   "google chrome": "chrome",
+  "chrome browser": "chrome",
+  "google chrome browser": "chrome",
   "microsoft edge": "edge",
+  "edge browser": "edge",
   "microsoft word": "word",
   "microsoft excel": "excel",
   "microsoft teams": "teams",
@@ -197,6 +206,22 @@ function normalizeShortcut(value) {
     .join("+");
 }
 
+// "Control C", "ctrl and shift and T", "alt tab": how people say a chord.
+function spokenChord(value, platform) {
+  const modifier =
+    platform === "win32"
+      ? /^(?:ctrl|control|alt|shift|windows|win|super)$/
+      : /^(?:ctrl|control|alt|shift)$/;
+  const words = value
+    .toLowerCase()
+    .replace(/\b(?:and|plus|then|aur)\b/g, " ")
+    .trim()
+    .split(/[\s-]+/);
+  return words.length > 1 && words.slice(0, -1).every((w) => modifier.test(w))
+    ? words.join("+")
+    : value;
+}
+
 // Workflows also accept these prefixes but their values are case-sensitive.
 function withoutCommandPrefix(input) {
   return input
@@ -251,9 +276,19 @@ function windowsLaunch(text) {
   if (start) return "open " + start[1];
   return text;
 }
+// "So, close this tab please": people talk around a request. What was said
+// counts first, and then the command inside it.
+function local(input, language, platform = process.platform) {
+  const step = plainLocal(input, language, platform);
+  if (step !== undefined) return step;
+  const inside = require("./spoken").bare(input);
+  return inside && inside !== input.trim()
+    ? plainLocal(inside, language, platform)
+    : undefined;
+}
 // Windows: "open <name>" that nothing else understood opens the closest
 // installed app or goes to Windows search.
-function local(input, language, platform = process.platform) {
+function plainLocal(input, language, platform) {
   const step = exactLocal(input, language, platform);
   if (step !== undefined || platform !== "win32") return step;
   const text = spoken(
@@ -329,7 +364,10 @@ function exactLocal(input, language, platform = process.platform) {
   // "Open up Safari", "open the calculator app" and "open my pictures folder".
   const open =
     /^open (?:up )?(?:(?:my|the) )?([\p{L}\p{M}\d .()+&_-]+?)(?: (app|folder))?$/u.exec(
-      platform === "win32" ? windowsLaunch(text) : text,
+      platform === "win32"
+        ? // An app that is open already comes to the front instead.
+          windowsLaunch(text.replace(/^(?:switch|go) to /, "open "))
+        : text,
     );
   if (open) {
     const name = appName(open[1]);
@@ -349,13 +387,27 @@ function exactLocal(input, language, platform = process.platform) {
   // prefixes stripped with the literal period kept, then the spoken form.
   // An invalid candidate falls through, so negations and added actions that
   // merely contain "press ..." stay rejected.
-  const key = /^press ([\s\S]+)$/i;
+  const key =
+    /^(?:press|hit|tap|push) (?:the )?([\s\S]+?)(?: (?:key|button))?$/i;
+  // "Enter dabao", "Escape press karo".
+  const pressed =
+    platform === "win32" &&
+    /^(.+?) (?:ko )?(?:dabao|daba do|daba de|maro|maaro|press karo|press kar do|दबाओ|दबा दो)$/u.exec(
+      text,
+    );
   const spaced = input.trim().replace(/\s+/g, " ");
-  for (const candidate of [input.trim(), withoutCommandPrefix(spaced), text]) {
+  for (const candidate of [
+    input.trim(),
+    withoutCommandPrefix(spaced),
+    text,
+    pressed ? "press " + pressed[1] : "",
+  ]) {
     const chord = key.exec(candidate);
     if (!chord) continue;
-    const press = normalizeShortcut(chord[1]);
-    if (chordOnly.test(press)) return { action: "press", text: press };
+    for (const said of [chord[1], spokenChord(chord[1], platform)]) {
+      const press = normalizeShortcut(said);
+      if (chordOnly.test(press)) return { action: "press", text: press };
+    }
   }
   if (text === "click") return { action: "click" };
   const record = /^record (\d+)(?: seconds?)?$/.exec(text);
@@ -479,8 +531,12 @@ class LocalCommands {
       };
   }
 }
+// Things Neon does in one go, without clicking through a page: play a song or
+// video on YouTube by name, and search the web.
+const webActions = ["play_song", "web_search"];
 const actions = [
   "close_tab",
+  ...webActions,
   ...windows.operations,
   ...fileActions,
   "open",
@@ -526,7 +582,7 @@ const tool = {
             text: {
               type: "string",
               description:
-                "For close_tab use current, others, right, left, all, last, index:2, count:3 or title:YouTube. For focus give words of a title from the open windows list. On Windows, open accepts any installed app by its name (e.g. photoshop, wifi settings, device manager); Neon finds the closest installed app, else opens it through Windows search, else its website. Prefer open over clicking the Start menu. For window commands use active for this window on Windows, or the requested app name, e.g. paint, androidstudio, or (" +
+                "For close_tab use current, others, right, left, all, last, index:2, count:3 or title:YouTube. For focus give words of a title from the open windows list. On Windows, open accepts any installed app by its name (e.g. photoshop, wifi settings, device manager); Neon finds the closest installed app, else opens it through Windows search, else its website. It also opens websites by name or address (youtube, gmail, instagram, flipkart.com) and new files (new google form, new google doc, new google sheet, new google slides). Prefer open over clicking the Start menu or typing an address. For play_song give the title and artist as you heard them, spelled correctly (e.g. Ghost by Cheema Y); it opens YouTube and plays the top result by itself. For web_search give the query for Google. Start it with a site and a colon to search there instead (youtube, amazon, flipkart, google maps, wikipedia and others). For window commands use active for this window on Windows, or the requested app name, e.g. paint, androidstudio, or (" +
                 Object.keys(windows.apps).join(", ") +
                 "). For save_screenshot omit text or use desktop, documents, downloads, pictures or choose. For select_file give a basename or omit it for a picker. For gmail_compose provide one email address. Omit text for attach_file. Otherwise literal typing, label, shortcut or app name: " +
                 appNames.join(", "),
@@ -617,6 +673,17 @@ function validate(steps) {
       if (!words) throw Error("Invalid window name");
       s.text = words;
     }
+    if (webActions.includes(a)) {
+      const words =
+        typeof s.text === "string"
+          ? s.text
+              .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+          : "";
+      if (!words || words.length > 200) throw Error("Invalid text");
+      s.text = words;
+    }
     if (a === "open") {
       const name = appName(s.text);
       const found =
@@ -657,6 +724,8 @@ function validate(steps) {
   return steps;
 }
 module.exports = {
+  webActions,
+  installedApp,
   appName,
   correctedLaunch,
   declinedAction,

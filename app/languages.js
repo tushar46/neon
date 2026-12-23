@@ -62,6 +62,41 @@ function languageInstructions(value) {
     " Honor explicit language requests. Preserve literal text, names and UI labels. Keep tool names, parameters, app IDs and shortcut keys unchanged."
   );
 }
+// The languages to listen for, most likely first, as BCP-47 codes with a
+// region. "auto" goes by the PC's own languages and where it is: in India that
+// is Indian English and Hindi, whatever language Windows itself is in.
+const inIndia = /^Asia\/(?:Kolkata|Calcutta)$/;
+function spokenLanguages(value, system = [], zone = "") {
+  const id = languageCode(value);
+  const code = (tag) => {
+    try {
+      const { language, region } = new Intl.Locale(tag).maximize();
+      return /^[a-z]{2,3}$/.test(language) && /^[A-Z]{2}$/.test(region)
+        ? language + "-" + region
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  const india = inIndia.test(zone);
+  const own = system.map(code).filter(Boolean);
+  const english = india
+    ? "en-IN"
+    : own.find((tag) => tag.startsWith("en-")) || "en-US";
+  const list =
+    id === "auto"
+      ? india
+        ? ["en-IN", "hi-IN", ...own.filter((tag) => !/^(?:en|hi)-/.test(tag))]
+        : [...own, english]
+      : id === "en"
+        ? [english]
+        : [
+            // The PC may know the variant: es-MX, not es-ES.
+            own.find((tag) => tag.split("-")[0] === id) || code(id),
+            english,
+          ];
+  return [...new Set(list.filter(Boolean))].slice(0, 3);
+}
 // Resolve UI wording only for scripts in the bundled phrasebook.
 function phraseId(id) {
   if (Object.hasOwn(phrases, id)) return id;
@@ -153,6 +188,7 @@ module.exports = {
   languageCatalog,
   languageInstructions,
   languageCode,
+  spokenLanguages,
   whisperLanguage,
   quickCommand,
 };
