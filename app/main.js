@@ -4805,6 +4805,11 @@ ipcMain.on("next", (event, act) => {
 async function addressBarOpen(check) {
   const browser = process.platform === "win32" && browserName(frontApp()?.id);
   if (!browser || browser === "firefox") return null;
+  // The reader itself can need seconds to start. Don't add them here.
+  if (tabReader.ready?.() === false) {
+    tabReader.prepare();
+    return null;
+  }
   const started = performance.now();
   let open = null;
   for (let i = 0; i < 30 && performance.now() - started < 4000; i++) {
