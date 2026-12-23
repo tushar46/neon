@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
   let code = 0;
   try {
     fs.rmSync(out, { force: true });
-    clipboard.writeText("the person's own copy");
+    await clipboard.writeText("the person's own copy");
     const window = spawn(
       path.join(
         process.env.SystemRoot || "C:\\Windows",
@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
     await delay(800);
     window.kill();
     const log = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
-    const back = clipboard.readText();
+    const back = await clipboard.readText();
     console.log(
       "pasted in",
       Date.now() - started,
