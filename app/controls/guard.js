@@ -151,6 +151,9 @@ class Guard {
     // A numbered selection spans two commands and needs the original AX references.
     if (!keepAccess) this.access.close();
     this.observation = this.retry = this.cached = this.attempt = null;
+    // A page can hold more controls than one read lists. The one that was asked
+    // for by name is looked for everywhere, until the next request.
+    this.sought = undefined;
     this.unverified = false;
     this.unverifiedClick = false;
     // Words typed for one request must never appear in a question about another.
@@ -198,7 +201,7 @@ class Guard {
   map() {
     const bounds = this.bounds();
     const snapshot = bounds
-      ? this.access.run("snapshot")
+      ? this.access.run("snapshot", { name: this.sought })
       : Promise.resolve(null);
     this.looked = snapshot.then(
       (s) => s?.window || "",
@@ -296,7 +299,14 @@ class Guard {
       }
       if (observation?.window && this.activeWindow() !== observation.window)
         stale();
-      const item = findLabel(items, { label: step.target });
+      let item = findLabel(items, { label: step.target });
+      if (!item && this.sought !== step.target) {
+        this.sought = step.target;
+        item = findLabel(await this.map(), { label: step.target });
+        signal.throwIfAborted();
+        if (observation?.window && this.activeWindow() !== observation.window)
+          stale();
+      }
       if (!item)
         throw new Changed(
           "No unique control with that name. Check the screen.",
@@ -450,11 +460,12 @@ class Guard {
     // live chart or search suggestions change the picture all the time, so
     // it says nothing about them. When nobody has to approve that picture,
     // the window the model looked at only has to be in front still.
+    // Without any picture, the person said the words for what they see now.
     if (
       !ask &&
       ["type", "press"].includes(step.action) &&
-      observation?.window &&
-      this.activeWindow() === observation.window
+      (!observation ||
+        (observation.window && this.activeWindow() === observation.window))
     )
       return { reviewed: false };
     const frame = observation?.frame ?? (await this.read());

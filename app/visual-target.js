@@ -1,7 +1,14 @@
 const { LabelPool, matchLabel } = require("./pointing");
-const { findLabel, cleanName, hit, labelText } = require("./controls/map");
+const {
+  findLabel,
+  cleanName,
+  hit,
+  labelText,
+  nameScore,
+} = require("./controls/map");
 const {
   spokenControl,
+  spokenName,
   mediaControl,
   choose,
   verifyChoices,
@@ -82,8 +89,14 @@ async function identify(guard, task, step, check, smart, note, expected) {
     if (expected && expected !== guard.activeWindow())
       throw Error("The active window changed.");
   };
+  guard.sought =
+    task.label && !task.media && task.ordinal == null
+      ? spokenName(task)
+      : undefined;
   // Wait briefly for a just-opened menu or page to populate its controls.
-  for (let pass = 0; pass < 2; pass++) {
+  // Chrome starts listing a page's controls only after the first question.
+  const pauses = [165, 420];
+  for (let pass = 0; pass <= pauses.length; pass++) {
     same();
     const frame = await guard.read();
     await check();
@@ -200,7 +213,12 @@ async function identify(guard, task, step, check, smart, note, expected) {
         task.choices !== undefined ||
         step.action === "move";
       if (!smart && !needsItem) return step;
-      if (pass && smart && !task.position && task.choices === undefined) {
+      if (
+        pass === pauses.length &&
+        smart &&
+        !task.position &&
+        task.choices === undefined
+      ) {
         note("Checking the label at 2× zoom");
         const point = await zoomTarget(frame, step.target, signal);
         await check();
@@ -210,22 +228,32 @@ async function identify(guard, task, step, check, smart, note, expected) {
             throw Error("Could not uniquely identify that control.");
           return step;
         }
+        const under = items.filter(
+          (c) =>
+            point.x >= c.left &&
+            point.x < c.left + c.w &&
+            point.y >= c.top &&
+            point.y < c.top + c.h,
+        );
+        if (!under.length) return { ...step, ...point, visualOnly: true };
+        // The button that says "Subscribe" is "Subscribe to Neon" by name.
         // Never override a different accessible control with a pixel guess.
-        if (
-          items.some(
-            (c) =>
-              point.x >= c.left &&
-              point.x < c.left + c.w &&
-              point.y >= c.top &&
-              point.y < c.top + c.h,
-          )
-        )
+        const [item] = under;
+        if (under.length > 1 || nameScore(item.name, step.target) < 2)
           throw Error("The text and control do not agree.");
-        return { ...step, ...point, visualOnly: true };
+        await guard.select(item);
+        same();
+        return {
+          ...step,
+          target: item.name,
+          x: item.x,
+          y: item.y,
+          ordinalOnly: true,
+        };
       }
     }
-    if (!pass) {
-      await guard.delay(165);
+    if (pass < pauses.length) {
+      await guard.delay(pauses[pass]);
       await check();
     }
   }

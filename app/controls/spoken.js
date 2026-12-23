@@ -59,6 +59,8 @@ function details(label, role) {
   const type = suffix && (roleNames.get(suffix[2]) || suffix[2]);
   return { name: suffix?.[1] || full, full, role: role || type };
 }
+// What to look for on the page: "save button" is a button called Save.
+const spokenName = (task) => details(cleanName(task.label), task.role).name;
 // A short follow-up ("the left one") refers to the entire set we offered.
 // If one button disappears, its neighbour must never inherit that choice.
 // Keep only opaque native identities across turns, not labels or screen data.
@@ -125,9 +127,11 @@ function spokenControl(items, task, smart) {
       (role === c.role && (actual === name || actual === name + " " + role))
     );
   });
-  // A search field and the Search button often share a name.
-  if (exact.length > 1 && !role && exact.some((c) => c.role !== "field"))
-    exact = exact.filter((c) => c.role !== "field");
+  // A search field and the Search button often share a name. So do a folder
+  // and the button that opens it.
+  for (const minor of ["field", "item"])
+    if (exact.length > 1 && !role && exact.some((c) => c.role !== minor))
+      exact = exact.filter((c) => c.role !== minor);
   if (exact.length) return choose(exact, task.position, task.choices);
   if (!smart || named(text)) return;
   // Device names often precede the button verb. Preserve every word of
@@ -190,6 +194,7 @@ function mediaControl(items, task) {
 }
 module.exports = {
   spokenControl,
+  spokenName,
   mediaControl,
   mediaName,
   choose,

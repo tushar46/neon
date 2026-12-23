@@ -9,17 +9,22 @@ const roles = new Set([
   "menuitem",
   "switch",
   "field",
+  "item",
 ]);
-const cleanName = (name) =>
-  typeof name === "string" &&
-  name.length <= 96 &&
-  !/[\p{Cc}\p{Cf}]/u.test(name) &&
-  !/\b(?:sk-|gh[pousr]_|xox[baprs]-|bearer\b|otp\b)/iu.test(name) &&
-  !/(?:@|:\/\/|www\.|\b(?:password|passcode|secret|token|api[ _-]?key|verification code)\b|[\w-]{26}|(?:\d[ -]?){6})/iu.test(
-    name,
-  )
+// Gmail wraps the shortcut in "Send (Ctrl-Enter)" in direction marks. They show
+// nothing. The two that can reverse a text are still refused.
+const marks = /[\u200e\u200f\u202a-\u202c\u2066-\u2069]/g;
+const cleanName = (text) => {
+  const name = typeof text === "string" ? text.replace(marks, "") : "";
+  return name.length <= 96 &&
+    !/[\p{Cc}\p{Cf}]/u.test(name) &&
+    !/\b(?:sk-|gh[pousr]_|xox[baprs]-|bearer\b|otp\b)/iu.test(name) &&
+    !/(?:@|:\/\/|www\.|\b(?:password|passcode|secret|token|api[ _-]?key|verification code)\b|[\w-]{26}|(?:\d[ -]?){6})/iu.test(
+      name,
+    )
     ? name.trim().replace(/\s+/gu, " ")
     : "";
+};
 
 function controlMap(snapshot, bounds) {
   const items = [];
@@ -113,7 +118,7 @@ function labelText(s) {
     .toLowerCase()
     .trim()
     .replace(
-      /\s+\((?:(?:ctrl|alt|cmd|command|shift)\s*\+\s*)+[a-z0-9+ ]+\)$/i,
+      /\s+\((?:(?:ctrl|alt|cmd|command|shift)\s*[+-]\s*)+[a-z0-9+ -]+\)$/i,
       "",
     )
     .replace(/(?:…|\.{3})$/u, "")

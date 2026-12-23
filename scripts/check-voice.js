@@ -86,6 +86,16 @@ const picture = () =>
     camera.stdin.write("\n");
   });
 
+// What was on screen, small enough for the log.
+const shot = async (name) => {
+  const image = electron.nativeImage
+    .createFromDataURL(await picture())
+    .resize({ width: 900 });
+  const text = image.toJPEG(45).toString("base64");
+  for (let i = 0; i < text.length; i += 4000)
+    say(`SHOT ${JSON.stringify(name)} ${text.slice(i, i + 4000)}`);
+};
+
 class Socket extends EventEmitter {
   readyState = 0;
   sent = [];
@@ -322,6 +332,7 @@ app.whenReady().then(async () => {
         `${ok ? "ok  " : "FAIL"} "${said}" -> ${JSON.stringify(state.ended.at(-1)?.[0])} in ${ms} ms, in front: ${JSON.stringify(now)}`,
       );
       if (!ok) say("     " + state.log.slice(from).join("\n     "));
+      if (!ok && process.env.NEON_CHECK_LOG) await shot(said);
       return ok;
     };
 

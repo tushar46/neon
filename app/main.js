@@ -2139,8 +2139,12 @@ async function performSingle(task) {
       if (process.platform !== "win32")
         return runBatch([{ action: "browser_reload" }], true);
       // The same as the button, also when Chrome hides its toolbar.
-      await runBatch([{ action: "press", text: "f5", effect: "none" }], true);
-      return "Page reloaded";
+      return (
+        (await runBatch(
+          [{ action: "press", text: "f5", effect: "none" }],
+          true,
+        )) || "Page reloaded"
+      );
     }
     if (!["play", "pause", "mute", "unmute"].includes(task.op))
       return "Which player control should I use?";
@@ -4819,7 +4823,8 @@ async function reusePage(url, inTurn = false) {
   const result = await (executing === epoch
     ? execute(steps, true, undefined, target)
     : act(steps, true, target));
-  if (token !== epoch || result) throw Error("Window changed");
+  if (token !== epoch) throw Error("Cancelled");
+  if (result) throw Error(result);
   return "navigated";
 }
 function dropChain() {

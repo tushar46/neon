@@ -520,6 +520,29 @@ test("Neon types and presses Enter while a video plays or prices move", async (t
   assert.deepEqual(pc.keys, ["Love this song", "enter"]);
 });
 
+test("what someone asks Neon to type goes in while a video plays", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Ghost - YouTube")] });
+  pc.playing = true;
+  await pc.say("Type hello from Neon", "");
+  assert.deepEqual(pc.ended.at(-1), ["Done", "done"]);
+  await pc.say("Press enter", "");
+  await pc.say("Reload the page", "");
+  assert.deepEqual(pc.ended.at(-1), ["Page reloaded", "done"]);
+  assert.deepEqual(pc.keys, ["hello from Neon", "enter", "f5"]);
+});
+
+test("the next song goes into the tab that plays one now", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Ghost - YouTube")] });
+  pc.playing = true;
+  await pc.say("Search YouTube for lofi beats", "");
+  assert.deepEqual(pc.keys, [
+    "primary+l",
+    "https://www.youtube.com/results?search_query=lofi%20beats",
+    "enter",
+  ]);
+  assert.deepEqual(pc.started, []);
+});
+
 test("keys chosen from an old picture never go to a window that came up since", async (t) => {
   const pc = await desk(t, { windows: [chromeWindow("Inbox")] });
   await look(pc);

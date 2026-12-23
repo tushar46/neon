@@ -4,8 +4,9 @@ const { cleanName } = require("./map");
 
 // Windows PowerShell ships with the .NET Framework UI Automation client. Keep
 // it out of Electron's UI thread: a single provider call can block indefinitely.
-// This entire command is constant. Only a PID, window token, point and (after
-// verifying the response) a fixed acknowledgement ever travel over stdin.
+// This entire command is constant. Only a PID, window token, point, the name
+// someone asked for and (after verifying the response) a fixed acknowledgement
+// ever travel over stdin.
 const script = String.raw`
 $ErrorActionPreference = 'Stop'
 $writer = [IO.StreamWriter]::new([Console]::OpenStandardOutput(), [Text.UTF8Encoding]::new($false))
@@ -129,6 +130,21 @@ public sealed class ActiveWindow {
     return null;
   }
 
+  // A desktop icon, a file, a folder. Web pages wrap ordinary links in list
+  // items too, so a row only counts when its name was asked for.
+  static bool Row(ControlType type) {
+    return type == ControlType.ListItem || type == ControlType.TreeItem;
+  }
+
+  // The row that holds this element. A file's name can be a field in its row.
+  AutomationElement RowOf(AutomationElement element) {
+    for (int i = 0; i < 6 && element != null; i++) {
+      if (Row(element.Current.ControlType)) return element;
+      element = walker.GetParent(element);
+    }
+    return null;
+  }
+
   AutomationElement Hit(int x, int y) {
     var hwnd = WindowFromPoint(new Pixel { x = x, y = y });
     if (hwnd == IntPtr.Zero || GetAncestor(hwnd, 2 /* GA_ROOT */) != handle) return null;
@@ -189,13 +205,15 @@ public sealed class ActiveWindow {
 
   ControlInfo Read(AutomationElement element) {
     var info = element.Cached;
-    string role = Role(info.ControlType);
+    bool row = Row(info.ControlType);
+    string role = row ? "item" : Role(info.ControlType);
     var box = info.BoundingRectangle;
     if (role == null || box.IsEmpty || box.Width < 1 || box.Height < 1) return null;
     int x = checked((int)Math.Floor(box.X + box.Width / 2));
     int y = checked((int)Math.Floor(box.Y + box.Height / 2));
     var hit = Hit(x, y);
-    if (hit == null || !Covers(hit, element)) return null;
+    if (row) hit = RowOf(hit);
+    if (hit == null || !(row ? Automation.Compare(hit, element) : Covers(hit, element))) return null;
     if (role == "button" && (bool)element.GetCurrentPropertyValue(AutomationElement.IsTogglePatternAvailableProperty))
       role = "switch";
     // Never cache Name across the tree or inspect text/value patterns.
@@ -222,6 +240,37 @@ public sealed class ActiveWindow {
   }
 
   public void Walk() { Visit(root, 0); }
+
+  void Add(ControlInfo row) {
+    if (row != null && !controls.Exists(other => other.id == row.id)) controls.Add(row);
+  }
+
+  // A page can hold thousands of controls, and the walk stops after a few
+  // hundred. Ask the app itself for the ones that carry the spoken name. Only
+  // those are read, and only here can a file or a list row be one of them.
+  public void Seek(string name) {
+    var kinds = new List<Condition>();
+    foreach (var type in new[] { ControlType.Button, ControlType.Hyperlink, ControlType.TabItem,
+        ControlType.MenuItem, ControlType.CheckBox, ControlType.RadioButton, ControlType.Edit,
+        ControlType.ComboBox, ControlType.ListItem, ControlType.TreeItem })
+      kinds.Add(new PropertyCondition(AutomationElement.ControlTypeProperty, type));
+    var shown = new AndCondition(
+      new PropertyCondition(AutomationElement.IsOffscreenProperty, false),
+      new PropertyCondition(AutomationElement.IsEnabledProperty, true),
+      new OrCondition(kinds.ToArray()));
+    var names = cache.Clone();
+    names.Add(AutomationElement.NameProperty);
+    var found = new List<AutomationElement>();
+    using (names.Activate()) {
+      foreach (AutomationElement el in root.FindAll(TreeScope.Descendants, shown))
+        if (Allowed(el) && (el.Cached.Name ?? "").IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+          found.Add(el);
+    }
+    // The closest names first: "Send" before "Send feedback to Google".
+    found.Sort((a, b) => a.Cached.Name.Length.CompareTo(b.Cached.Name.Length));
+    for (int i = 0; i < found.Count && i < 24; i++) Add(Read(found[i]));
+    timer.Restart();
+  }
 
   // Only the browser's own tab strip is eligible. Never descend into a
   // document, where a page could expose an identical-looking tab control.
@@ -357,8 +406,7 @@ public sealed class ActiveWindow {
     while (node != null && !Done()) {
       remaining--;
       if (Allowed(node)) {
-        var row = Read(node);
-        if (row != null) controls.Add(row);
+        if (Role(node.Cached.ControlType) != null) Add(Read(node));
         if (!Field(node.Cached.ControlType)) Visit(node, depth + 1);
       }
       if (Done()) return;
@@ -366,10 +414,11 @@ public sealed class ActiveWindow {
     }
   }
 
-  public void Probe(int x, int y) {
+  public void Probe(int x, int y, bool row) {
     var hit = Hit(x, y);
+    if (row) hit = RowOf(hit);
     if (hit == null) return;
-    if (Role(hit.Current.ControlType) == null) {
+    if (!row && Role(hit.Current.ControlType) == null) {
       hit = Under(hit, x, y);
       if (hit == null) return;
     }
@@ -413,8 +462,9 @@ if ($request.tabs -or $request.lookup) {
       if ($request.lookup) {
         if ($request.window) {
           if ($request.window -cne $view.window) { throw 'changed' }
-          $view.Probe($request.x, $request.y)
+          $view.Probe($request.x, $request.y, $request.row -eq $true)
         } else {
+          if ($request.name) { $view.Seek($request.name) }
           $view.Walk()
         }
         if (!$view.Active()) { throw 'changed' }
@@ -443,7 +493,7 @@ if ($request.tabs -or $request.lookup) {
 $view = [ActiveWindow]::new($request.self)
 if ($request.window) {
   if ($request.window -cne $view.window) { exit 1 }
-  $view.Probe($request.x, $request.y)
+  $view.Probe($request.x, $request.y, $request.row -eq $true)
 } else {
   $view.Walk()
 }
@@ -463,6 +513,7 @@ const roles = new Set([
   "menuitem",
   "switch",
   "field",
+  "item",
 ]);
 const token = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -545,14 +596,16 @@ function openHelper(start) {
 
 function createAdapter(start = process.platform === "win32" && spawn, reader) {
   function run(method, options) {
-    const { window, control, signal, check, point } = options ?? {};
+    const { window, control, signal, check, point, name } = options ?? {};
     const reading = method === "snapshot",
       press = method === "press";
     const failure = reading ? null : false;
     if (!start || signal?.aborted) return Promise.resolve(failure);
     const request = { self: process.pid };
     let expected;
-    if (!reading) {
+    if (reading) {
+      if (cleanName(name)) request.name = cleanName(name);
+    } else {
       expected = item(control);
       if (!token(window) || !expected || (press && expected.role !== "button"))
         return Promise.resolve(false);
@@ -566,6 +619,7 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
         request.y = point.y;
       }
       request.press = press;
+      if (expected.role === "item") request.row = true;
     }
     if (reader && !press) {
       return reader
@@ -657,6 +711,14 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
   };
 }
 
+// PowerShell reads its input in the PC's old code page. A Hindi name has to
+// arrive as plain ASCII.
+const ascii = (request) =>
+  JSON.stringify(request).replace(
+    /[^\x00-\x7f]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+
 // Compiling the helper takes two seconds, and longer on a busy PC. A read that
 // is cancelled or takes too long only stops waiting: its late answer is thrown
 // away and the helper goes on. Starting over would cost the next read the same
@@ -734,7 +796,7 @@ function tabReader(open = () => openHelper(spawn)) {
   function pump() {
     if (active || !child) return;
     active = queue.shift();
-    if (active) child.stdin.write(JSON.stringify(active.request) + "\n");
+    if (active) child.stdin.write(ascii(active.request) + "\n");
   }
   function giveUp(job) {
     if (job.left) return;

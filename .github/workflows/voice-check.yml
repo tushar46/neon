@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [check-voice]
+        script: [check-voice, tmp-reader]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
