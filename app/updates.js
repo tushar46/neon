@@ -1,4 +1,5 @@
 const { translate } = require("./i18n");
+const { readNotes, newer, between } = require("./news");
 // Releases come from this project's own GitHub repository.
 const repository = /github\.com\/([^/]+\/[^/.]+)/.exec(
   require("../package.json").repository.url,
@@ -8,13 +9,6 @@ const catalog =
   "https://api.github.com/repos/" + repository + "/releases?per_page=30";
 const day = 24 * 60 * 60 * 1000;
 const versionPattern = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
-function newer(a, b) {
-  const before = b.split(".").map(Number);
-  const after = a.split(".").map(Number);
-  for (let i = 0; i < 3; i++)
-    if (after[i] !== before[i]) return after[i] > before[i];
-  return false;
-}
 
 // The newest release can target just one OS. Never offer a prerelease,
 // downgrade, differently named asset, or a URL supplied by the renderer.
@@ -68,6 +62,22 @@ function findUpdate(releases, current, platform, arch) {
       automatic: assets.has(file) && assets.has(target[1]),
     };
   }
+  // What someone gets with it, also from the versions they skipped.
+  if (best)
+    best.news = between(
+      releases
+        .filter(
+          (release) =>
+            release &&
+            !release.draft &&
+            !release.prerelease &&
+            typeof release.tag_name === "string" &&
+            versionPattern.test(release.tag_name.slice(1)),
+        )
+        .map((release) => readNotes(release.tag_name.slice(1), release.body)),
+      current,
+      best.version,
+    );
   return best;
 }
 
@@ -130,7 +140,12 @@ class Updates {
     this.timer.unref();
   }
   publish(phase, percent) {
-    this.status = { phase, version: this.offer?.version, percent };
+    this.status = {
+      phase,
+      version: this.offer?.version,
+      percent,
+      news: this.offer?.news,
+    };
     this.changed?.();
   }
   async scan(silent = false) {
@@ -151,7 +166,7 @@ class Updates {
       );
       if (silent && this.notified !== candidate.version) {
         this.notified = candidate.version;
-        this.announce?.(candidate.version);
+        this.announce?.(candidate);
       }
     } catch {
       if (this.status?.phase === "checking" || !this.offer) {

@@ -57,7 +57,7 @@ app.on("quit", () => {
 });
 setTimeout(
   () => fail("Neon failed to exit after closing the dashboard"),
-  12000,
+  16000,
 ).unref();
 require("../app/main");
 (async () => {

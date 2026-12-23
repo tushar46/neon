@@ -9,6 +9,7 @@ Design ideas (not code) were taken from **Freefall** — https://github.com/wali
 
 The full MIT permission notice applies to all of the above and is reproduced in [LICENSE](LICENSE).
 
-## Unbounded font
+## Fonts
 
-`app/fonts/unbounded-600.woff2` is Unbounded, Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded), licensed under the SIL Open Font License 1.1. See `app/fonts/OFL-Unbounded.txt`.
+- `app/fonts/unbounded-500.woff2` is Unbounded, Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded), licensed under the SIL Open Font License 1.1. See `app/fonts/OFL-Unbounded.txt`.
+- `app/fonts/onest-latin.woff2` and `app/fonts/onest-latin-ext.woff2` are Onest, Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest), licensed under the SIL Open Font License 1.1. See `app/fonts/OFL-Onest.txt`.

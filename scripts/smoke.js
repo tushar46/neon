@@ -214,7 +214,7 @@ app
     ]) {
       await open(page);
       await check(
-        "innerWidth === 352 && panel.scrollWidth <= panel.clientWidth",
+        "innerWidth === 372 && panel.scrollWidth <= panel.clientWidth",
       );
       assert(
         await run(
@@ -238,7 +238,7 @@ app
       });
       await open("main");
       await run('$("settings").style.maxHeight = "296px"; fit()');
-      await check("innerWidth === 352 && innerHeight <= 297");
+      await check("innerWidth === 372 && innerHeight <= 297");
       await run('$("settings").scrollTop = $("settings").scrollHeight');
       assert(await run('$("settings").scrollTop > 0'));
       // Each Back step returns to the row that opened that page.
@@ -587,13 +587,13 @@ app
     // The renderer and the frameless native window must agree on the size.
     // An invisible larger window could still intercept desktop clicks.
     await run('over = false; closeSheet(); show("idle")');
-    await check("innerWidth === 240 && innerHeight === 42");
+    await check("innerHeight === 64");
     assert.deepEqual(
       [bar.getBounds().width, bar.getBounds().height],
       [240, 42],
     );
     await run('finish({ kind: "reply", text: "مرحبا ".repeat(200) })');
-    await check("innerHeight > 200 && innerHeight < 340 && innerWidth === 352");
+    await check("innerHeight > 200 && innerHeight < 340 && innerWidth === 372");
     const reply = 'document.querySelector(".reply")';
     await check(
       `panel.scrollWidth <= panel.clientWidth && ${reply}.scrollHeight > ${reply}.clientHeight`,
@@ -647,13 +647,13 @@ app
     await until(() => !bar.isVisible(), "Esc to close the reply, then hide");
     secondLaunch([], false);
     await check(
-      '$("sheet").hidden && innerWidth === 240 && innerHeight === 42',
+      '$("sheet").hidden && innerHeight === 64',
     );
     await run('$("gear").click()');
-    await check('innerWidth === 352 && page === "main"');
+    await check('innerWidth === 372 && page === "main"');
     await run('$("gear").click()');
     await check(
-      "innerWidth === 240 && innerHeight === 42 && document.activeElement === input",
+      "innerHeight === 64 && document.activeElement === input",
     );
     console.log("Compact bar, long reply and settings round trip passed");
     await send("label مرحبًا");

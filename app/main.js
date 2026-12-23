@@ -162,6 +162,7 @@ const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { Updates } = require("./updates");
+const { between } = require("./news");
 const { permissions, requestMicrophone, OldAccess } = require("./permissions");
 const { compact, BarBounds } = require("./bar-bounds");
 const { Visibility, watchActiveWindow } = require("./visibility");
@@ -188,6 +189,7 @@ const {
 const { checkOpened, knownWindow, matchesApp } = require("./open-check");
 const { Desktop, tabTitle } = require("./desktop-state");
 const { Journal } = require("./journal");
+const { CommandLog } = require("./command-log");
 // Neon's own windows are never in the list.
 const ownNames = () =>
   [
@@ -468,6 +470,8 @@ let config = {},
   startedAtLogin = false;
 // The notch island on a MacBook that has one. It hears everything the bar does.
 let island, stopSpaceWatch;
+// The steps and times of the command that is running, or the last one.
+const commandLog = new CommandLog();
 const ui = (name, data) => {
   island?.ui(name, data);
   if (hub) {
@@ -514,9 +518,17 @@ let chain = [],
   chainTimer,
   chainId = 0,
   lastPart = "";
-const status = (text) => {
-  if (planProgress?.running && !text.startsWith("Window "))
-    text = planProgress.index + "/" + planProgress.total + " · " + text;
+const status = (text, waits = false) => {
+  commandLog.step(text, waits);
+  hub?.notify("sync");
+  // Which step this is goes on a line of its own under the words.
+  const plan = planProgress?.running ? planProgress : null;
+  ui("step", {
+    index: plan?.index || (waits ? 0 : commandLog.snapshot()?.count || 0),
+    total: plan?.total || 0,
+  });
+  if (plan && !text.startsWith("Window "))
+    text = plan.index + "/" + plan.total + " · " + text;
   doingNow = text;
   ui("status", text);
 };
@@ -545,6 +557,7 @@ async function ownKeys(send) {
 // Each step shows on the dashboard and in the island.
 function stepNote(text) {
   activity("note " + text);
+  commandLog.step(text);
   hub?.notify("step", text);
   island?.ui("status", text);
 }
@@ -570,8 +583,11 @@ function listenOnIsland() {
   ui("listen");
 }
 function end(kind, data) {
+  commandLog.end(kind, kind === "notice" ? data.text || data.title : data);
+  const last = commandLog.snapshot();
   ui("end", {
     kind,
+    ms: last?.done ? last.hear + last.decide + last.act : 0,
     ...(kind === "notice" ? { notice: data } : { text: data }),
   });
   // The practice in setup moves on when a request has worked.
@@ -811,7 +827,18 @@ const updates = new Updates({
   shell,
   Notification,
   busy: () => busy || voice || reviewing() || hub?.occupied(),
-  beforeRestart: () => stop(),
+  // The new version picks up where this one stops: Hey Neon keeps listening.
+  beforeRestart: () => {
+    write({
+      ...config,
+      resume: {
+        at: Date.now(),
+        wake: hub?.waking() || undefined,
+        bar: !bar.isDestroyed() && bar.isVisible(),
+      },
+    });
+    stop();
+  },
   // The bar asks, so the answer is one of its two buttons.
   ask: async ({ title, text, action }) => {
     await show();
@@ -838,17 +865,40 @@ const updates = new Updates({
 let updateProgress = "";
 updates.changed = () => hub?.notify("updates");
 updates.downloaded = () => metrics.send("update_downloaded");
-updates.announce = (version) => {
+updates.announce = ({ version, news }) => {
   if (!Notification.isSupported()) return;
+  const names = (news?.[0]?.points || [])
+    .map(({ name }) => name)
+    .filter(Boolean)
+    .slice(0, 3);
   const notice = new Notification({
     title: "Neon " + version + " is available",
-    body: "Open Neon to review the update.",
+    body: names.length
+      ? "New: " + names.join(", ") + "."
+      : "Open Neon to review the update.",
   });
   notice.on("click", () => hub?.show());
   notice.show();
 };
 function scheduleUpdates() {
   updates.schedule(config.automaticUpdates !== false, () => updates.scan(true));
+}
+// The notes that ship with Neon, and the ones this person has not read yet.
+const shipped = require("./news.json");
+let unread = null;
+function findUnread() {
+  const version = app.getVersion();
+  if (config.seenVersion === version) return;
+  // A first start has nothing to compare with.
+  if (!config.onboarded) return markRead();
+  unread = config.seenVersion
+    ? between(shipped, config.seenVersion, version)
+    : shipped.filter((entry) => entry.version === version);
+  if (!unread.length) markRead();
+}
+function markRead() {
+  unread = null;
+  write({ ...config, seenVersion: app.getVersion() });
 }
 // Name GitHub before the first daily check. The bar shows this only when it
 // has nothing else to say, so it comes back until someone answers.
@@ -1259,7 +1309,10 @@ handle("testAccess", async () => {
   refreshSettings();
   return state;
 });
-const layout = new BarBounds();
+// What Neon's pointer says it is about to press.
+const aimName = ({ target }) =>
+  typeof target === "string" ? redact(target).slice(0, 40) : undefined;
+const layout = new BarBounds({ low: process.platform === "win32" });
 function position(size) {
   const bounds = bar.getBounds();
   const next = layout.fit(screen, bounds, size);
@@ -1446,6 +1499,16 @@ function stop(message = "") {
   closeLabelWorker();
   closeVision();
   const listened = voice;
+  commandLog.end(
+    !message
+      ? "stopped"
+      : /^(?:Paused|Cancelled|Action cancelled)/.test(
+            originals.get(message) || message,
+          )
+        ? "paused"
+        : "failed",
+    redact(message),
+  );
   voice = busy = false;
   awaitingMic = false;
   muted = 0;
@@ -1905,7 +1968,7 @@ const steps = {
 };
 function progress(text) {
   if (text === "Listening…") return ui("listening");
-  if (Object.hasOwn(steps, text)) return status(tr(steps[text]));
+  if (Object.hasOwn(steps, text)) return status(tr(steps[text]), true);
   ui("answering", text);
 }
 let executing;
@@ -3544,7 +3607,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
                     90 + Math.hypot(p.x - start.x, p.y - start.y) * 0.16,
                   ),
                 );
-            mark({ action: "pointer", path, duration });
+            mark({ action: "pointer", path, duration, name: aimName(s) });
             try {
               await delay(duration);
             } finally {
@@ -3681,7 +3744,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
               y: point.y - bounds.y,
             }));
             const duration = config.slow ? 380 : 220;
-            mark({ action: "pointer", path, duration });
+            mark({ action: "pointer", path, duration, name: aimName(s) });
             await delay(duration);
             if (token !== epoch) throw Error("Cancelled");
           }
@@ -4259,6 +4322,7 @@ function connect(voiceSession = false) {
     // A new voice request. What was heard before belongs to the last one.
     turnStarted: () => {
       lastHeard = { text: "", at: 0 };
+      commandLog.turn();
       // "Pause" depends on what is in front. Look while the person talks.
       if (process.platform === "win32") desktop().list({ fresh: true });
       // "Click on Save" needs the reader. Its start takes a while.
@@ -4269,6 +4333,7 @@ function connect(voiceSession = false) {
       lastHeard = { text: String(text || ""), at: Date.now() };
       memoryInput = text;
       const words = latin(text).slice(-160);
+      commandLog.heard(latin(text));
       ui("heard", words);
       hub?.notify("heard", words);
     },
@@ -4423,6 +4488,21 @@ ipcMain.on("resize", (event, width, height) => {
     return;
   position({ width, height });
 });
+// The bar follows the pointer that holds its mark.
+ipcMain.on("drag", (event, x, y) => {
+  if (
+    !bar ||
+    bar.isDestroyed() ||
+    event.sender !== bar.webContents ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y)
+  )
+    return;
+  const { width, height } = layout.last || bar.getBounds();
+  bar.setBounds(
+    layout.fit(screen, { x: Math.round(x), y: Math.round(y), width, height }),
+  );
+});
 const inputIssues = {
   "mic-denied":
     "Allow microphone access for desktop apps in system privacy settings.",
@@ -4485,6 +4565,8 @@ ipcMain.on("audio", (event, bytes) => {
       live?.audio(new Uint8Array(bytes?.byteLength || 0));
     return;
   }
+  const volume = loudness(bytes);
+  if (volume > 0.4) commandLog.sound();
   // Only send a meter reading to the visible dashboard, never the samples.
   if (hub && performance.now() - lastMeter >= 80) {
     lastMeter = performance.now();
@@ -4493,7 +4575,7 @@ ipcMain.on("audio", (event, bytes) => {
       hub.window.isVisible() &&
       !hub.window.isMinimized()
     )
-      hub.window.webContents.send("neon:level", loudness(bytes));
+      hub.window.webContents.send("neon:level", volume);
   }
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
@@ -4992,6 +5074,7 @@ async function run(input, after) {
   if (after === undefined) {
     learning.begin(input, frontName());
     logTask(input);
+    commandLog.begin(input);
   }
   if (desktopIntent?.kind !== "resume") pendingPlan = null;
   metrics.send(
@@ -5492,8 +5575,15 @@ else
       barReady = true;
       if (startedAtLogin && waylandOnly) return;
       if (!waylandOnly) {
+        // Set by an update just before it restarted Neon.
+        const { resume, ...rest } = config;
+        const back =
+          resume && Date.now() - resume.at < 15 * 60 * 1000 ? resume : null;
+        if (resume) write(rest);
+        findUnread();
         hub = neon.start({
           hidden: startedAtLogin,
+          resumeWake: back?.wake,
           trayOnly: process.platform === "win32" && config.show === "bar",
           toggleBar: () => toggle(true),
           studio: (data) => studio.command(data),
@@ -5599,15 +5689,22 @@ else
             write({ ...config, liveReplies: enabled });
             if (!enabled) ui("silence");
           },
-          webCommand: () => metrics.send("command_started", "local"),
+          webCommand: (text) => {
+            metrics.send("command_started", "local");
+            commandLog.begin(text);
+            commandLog.step("Opening the page");
+          },
+          webEnded: (kind, text) => commandLog.end(kind, text),
           stop: () => {
             studio.interrupt();
             stop();
           },
           island: () => !!island?.available,
+          barShown: () => !bar.isDestroyed() && bar.isVisible(),
           scan: () => updates.scan(),
           install: (version) => updates.install(version),
           daily: (enabled) => change("automaticUpdates", enabled),
+          markRead,
           state: () => ({
             barVisible:
               !bar.isDestroyed() && (bar.isVisible() || !!visibility.parked),
@@ -5619,6 +5716,8 @@ else
             update: updates.status || { phase: "idle" },
             version: updates.current,
             daily: config.automaticUpdates !== false,
+            news: shipped,
+            unread,
             packaged: app.isPackaged,
             configured: configured(),
             provider: configured() ? provider() : "local",
@@ -5645,6 +5744,7 @@ else
             skipAds: backgroundClicks ? config.skipAds !== false : undefined,
             learned: learning.count,
             planProgress,
+            command: commandLog.snapshot(),
             studio: studio.snapshot(),
             rememberChats: memory.persist,
             canRemember: memory.available(),
@@ -5723,7 +5823,7 @@ else
           });
         };
         hub.window.once("ready-to-show", () => {
-          if (!startedAtLogin) return revealBar();
+          if (back ? back.bar : !startedAtLogin) return revealBar();
           hub.window.once("show", revealBar);
           hub.window.once("restore", revealBar);
         });

@@ -1,29 +1,61 @@
-/* The bar and the sheet that opens below it. See design/COMPONENTS.md. */
+/* The bar and the sheet that opens with it. At rest it is only the mark, and
+   nothing in it moves. */
 #bar {
-  border-radius: var(--radius-sheet);
+  border-radius: 32px;
   margin: 0 auto;
   overflow: hidden;
-  transition: width var(--motion-move) var(--ease-out);
-  width: 240px;
+  transition: width 240ms var(--ease-out);
+  width: 64px;
 }
 #command {
   align-items: center;
   display: flex;
-  gap: 9px;
-  height: 42px;
-  padding: 0 6px 0 7px;
+  gap: 14px;
+  height: 64px;
+  padding: 0 8px;
 }
-#command img {
-  -webkit-app-region: drag;
-  border-radius: var(--radius-small);
+#orb {
+  background: var(--color-fill);
+  border-radius: 50%;
+  display: grid;
   flex: none;
-  height: 28px;
-  width: 28px;
+  height: 46px;
+  place-items: center;
+  width: 46px;
+}
+#orb:hover {
+  background: var(--color-fill-hover);
+}
+#orb img {
+  height: 26px;
+  pointer-events: none;
+  width: 26px;
+}
+#orb svg {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+  width: 24px;
+}
+/* Finished: the mark turns into a tick for a moment. */
+.done #orb {
+  background: var(--color-ice);
+  color: var(--color-surface-solid);
+}
+.done #orb img {
+  display: none;
+}
+.done #orb svg {
+  display: block;
 }
 #prompt {
   background: none;
   border: 0;
   flex: 1;
+  font-size: var(--size-lead);
   min-width: 0;
   outline: 0;
   text-overflow: ellipsis;
@@ -33,24 +65,31 @@
   color: var(--color-text-3);
   opacity: 1;
 }
-#words {
+#text {
   flex: 1;
-  letter-spacing: -0.01em;
+  line-height: 1.35;
   min-width: 0;
+}
+#words,
+#small {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#words {
+  font-size: var(--size-lead);
+  font-weight: 500;
+}
+#small {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-variant-numeric: tabular-nums;
+}
 #wave {
   flex: none;
-  height: 26px;
-  width: 104px;
-}
-.listening:not(.heard) #wave {
-  flex: 1;
-}
-.heard #wave {
-  width: 56px;
+  height: 32px;
+  width: 72px;
 }
 .muted #words {
   color: var(--color-stop);
@@ -60,82 +99,39 @@
   border-radius: 50%;
   flex: none;
   height: 9px;
-  margin: 0 2px;
   width: 9px;
 }
-/* Always in the Tab order, but it takes no room until it’s needed. */
-#gear,
-#hideBar {
-  margin-left: -9px;
-  opacity: 0;
-  overflow: hidden;
-  transition:
-    margin var(--motion-quick) var(--ease-out),
-    opacity var(--motion-quick),
-    width var(--motion-quick) var(--ease-out);
-  width: 0;
+#command .rnd {
+  height: 46px;
+  width: 46px;
 }
-.wide #gear,
-#gear:focus-visible,
-.wide #hideBar,
-#hideBar:focus-visible {
-  margin-left: 0;
-  opacity: 1;
-  width: 30px;
+#command .rnd svg {
+  width: 20px;
 }
-#hideBar {
-  color: var(--color-text-2);
+#stop,
+#carry {
+  border-radius: 23px;
+  flex: none;
+  min-height: 46px;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+/* Always in the Tab order, but they take no room until they’re needed. */
+#command #gear,
+#command #hideBar {
   background: transparent;
+  color: var(--color-text-2);
+  margin-left: -12px;
+  width: 38px;
 }
-#hideBar:hover {
+#command #gear:hover,
+#command #hideBar:hover {
   background: var(--color-fill-hover);
 }
-#barHint {
-  display: flex;
-  justify-content: center;
-  padding-top: 5px;
+.rest #prompt,
+.rest .rnd {
+  opacity: 0;
   pointer-events: none;
-}
-#barHint .surface {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 12px;
-  padding: 4px 10px 4px 5px;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--color-text-2);
-  white-space: nowrap;
-  animation: barHint 2s ease both;
-}
-#barHint kbd {
-  font: inherit;
-  font-weight: 600;
-  color: var(--color-text);
-  padding: 1px 6px;
-  border-radius: 7px;
-  background: var(--color-fill);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-@keyframes barHint {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-  9%,
-  88% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #barHint .surface {
-    animation: none;
-  }
-}
-#carry {
-  white-space: nowrap;
 }
 
 #sheet,

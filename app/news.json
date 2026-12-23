@@ -1,0 +1,190 @@
+[
+  {
+    "version": "1.14.0",
+    "title": "a new look that weighs nothing",
+    "points": [
+      {
+        "name": "New logo",
+        "text": "The N is now one smooth sound wave, in the app, the installer and the tray."
+      },
+      {
+        "name": "New Home",
+        "text": "One neon line shows what Neon is doing. It rests as the N, moves with your voice, fills up step by step and ends as a tick. Beside it you see every step and how long it took."
+      },
+      {
+        "name": "New Activity",
+        "text": "Every command since Neon started, with the time for hearing, deciding and doing. If something went wrong you can run it again from there."
+      },
+      {
+        "name": "Settings in six parts",
+        "text": "Voice, AI and keys, Mouse, Memory, Tasks, Look and speed. One line for each switch, in plain words."
+      },
+      {
+        "name": "New floating bar",
+        "text": "It rests as a small N above the taskbar and opens when you stay on it or press Ctrl + Space. Click the N to talk, hold it to move the bar. It shows your words while you speak, the step it is on, and the result with its time."
+      },
+      {
+        "name": "See what is new before you update",
+        "text": "When a new version is out, the arrow button on the left lights up and lists what it brings. \"Update now\" installs it, and nothing installs by itself. Hey Neon keeps listening afterwards. After the update Neon shows the news once. You can read it again under Look and speed."
+      },
+      {
+        "name": "Neon's own mouse",
+        "text": "is a dark arrow with a cyan edge that names what it is about to press. A blue ring lands where it clicks."
+      },
+      {
+        "name": "Much lighter while it waits",
+        "text": "The old dashboard kept the processor busy with animations nobody was watching. Now nothing moves until you speak or Neon works. If your PC is short on power, Neon drops the glow by itself, or you can pick \"Light\" under Look and speed."
+      }
+    ]
+  },
+  {
+    "version": "1.13.0",
+    "title": "understands how you really talk",
+    "points": [
+      {
+        "name": "Songs play however you say it",
+        "text": "\"So play Ghost by Cheema Y on YouTube in Chrome browser\", \"gaana chalao Kesariya\", or \"No, no. Ghost by Cheema Y\" to correct a wrong one. It plays in the tab that is already open, and stops the old song first."
+      },
+      {
+        "name": "Websites and searches in one step",
+        "text": "\"Open YouTube\", \"go to amazon.in\", \"make a Google Form\", \"search Amazon for running shoes\", \"Google Nifty 50 today\", \"petrol pump Google Maps par dikhao\"."
+      },
+      {
+        "name": "Typing works while something moves on screen",
+        "text": "In hands-free mode Neon refused to type or press Enter while a video played or a live chart ticked. Now it only checks that the same window is still in front."
+      },
+      {
+        "name": "Commands right after each other",
+        "text": "\"Open YouTube\", then \"search YouTube for lofi beats\" while the page was still loading: the search was typed into nothing. Now Neon waits until Chrome's address bar is really open, or uses a new tab."
+      },
+      {
+        "name": "Your hand can stay on the mouse",
+        "text": "A nudge of a single pixel could stop a click with \"You took over\". In background mode, moving the mouse at the wrong moment even made Neon click beside the button. Now the click lands exactly where it was aimed."
+      },
+      {
+        "name": "One failed click no longer blocks everything after it",
+        "text": "Neon tries another way. If the same thing fails three times, it stops and asks you. A payment, a send or a delete it can't confirm still stops at once."
+      },
+      {
+        "name": "\"Click on Send\" is quick and finds it",
+        "text": "The part of Neon that finds buttons takes a few seconds to start, and Neon started it again for almost every click, so clicks were slow or found nothing. Now it starts when you begin to talk and stays on. It also finds a button anywhere on a long page, and files, folders and desktop icons: \"double click on the Photos folder\"."
+      },
+      {
+        "name": "Clicks on buttons without a name",
+        "text": "When a button can't be found by its name, Neon reads the words on the screen, and after that the AI that sees the screen clicks it. Hands-free mode no longer asks first. Paying and erasing still ask."
+      },
+      {
+        "name": "Tabs and pages by key",
+        "text": "\"Close Chrome browser's tab\", \"open new tab\", \"reload the page\", \"reopen the closed tab\" and \"go to the bottom\" run right away and need no mouse."
+      },
+      {
+        "name": "More one-word control",
+        "text": "\"Pause\", \"resume\", \"next\" and \"skip\" work while something plays. \"Skip the ad\" presses YouTube's button, or waits for it."
+      },
+      {
+        "name": "Hears you better",
+        "text": "Speech recognition expects Indian English and Hindi when your PC is in India, knows names like Neon, Zerodha and TradingView, and waits a little longer before it decides you are done. Half-heard scraps (\"Now\", \"Any on\") are ignored."
+      },
+      {
+        "name": "",
+        "text": "The voice session stays on when the AI sends a step that makes no sense. It used to end with an error. A turn no longer hangs on \"Thinking\" when the AI finishes without a word, and an error inside Neon no longer freezes it behind a message box."
+      },
+      {
+        "name": "",
+        "text": "Chrome opens straight in the profile you used last instead of asking \"Who's using Chrome?\"."
+      },
+      {
+        "name": "",
+        "text": "Every release now runs 18 spoken commands on a real Windows desktop with a real Chrome, Explorer and Notepad before it ships."
+      }
+    ]
+  },
+  {
+    "version": "1.12.4",
+    "title": "no more surprise apps",
+    "points": [
+      {
+        "name": "\"Hey Neon\" alone no longer opens anything",
+        "text": "The live voice AI once heard only the wake word, guessed a command and opened Zoom. Now, in a voice session, Neon only opens an app you actually named in what you said; otherwise it asks what you want. \"Command prompt kholo\" and other aliases still work."
+      },
+      {
+        "name": "",
+        "text": "The voice AI is told to just say \"Yes?\" after the wake word or unclear speech, never to guess, and to treat speech that sounds like another language as misheard (it once answered in Spanish)."
+      },
+      {
+        "name": "",
+        "text": "Voice sessions now write what Neon heard to the activity log, so any wrong action can be traced."
+      },
+      {
+        "name": "",
+        "text": "Includes 1.12.3: typing pastes the whole text at once and restores your clipboard."
+      }
+    ]
+  },
+  {
+    "version": "1.12.3",
+    "title": "typing that lands everywhere",
+    "points": [
+      {
+        "name": "The whole text goes in at once",
+        "text": "Neon now pastes what it types through the clipboard instead of pressing one key per letter, then puts your own clipboard back exactly as it was. No letter gets lost when an app moves focus or pops up suggestions mid-word (Excel, Gmail, Google Forms, WhatsApp, Word), and Hindi, emoji and symbols arrive exactly. It's also much faster. If pasting isn't possible, Neon types with the keyboard as before"
+      },
+      {
+        "name": "Clicks before typing are real clicks",
+        "text": "In background mode, a click that puts the cursor in a box Neon is about to type into now uses the mouse, because a press through Windows doesn't move the cursor there."
+      },
+      {
+        "name": "",
+        "text": "A new Windows check in every build pastes Hindi and emoji into a real text box and confirms your clipboard is restored."
+      }
+    ]
+  },
+  {
+    "version": "1.12.2",
+    "title": "Excel typing and steadier background clicks",
+    "points": [
+      {
+        "name": "Excel, Word and PowerPoint:",
+        "text": "typing no longer stops after the first letter. Excel opens its cell editor on the first key, which Neon used to treat as \"the screen changed\" and gave up. In other apps a focus change still stops typing, for safety."
+      },
+      {
+        "name": "Background mode:",
+        "text": "if Windows can't press a control (Excel's Blank workbook, a cell), Neon now clicks it with the mouse instead of failing."
+      },
+      {
+        "name": "",
+        "text": "Includes everything in 1.12.0 and 1.12.1: real clicks on websites, instant Gmail, Chrome tab closing, opening any app, and more."
+      }
+    ]
+  },
+  {
+    "version": "1.12.1",
+    "title": "Gmail and Chrome tabs that just work",
+    "points": [
+      {
+        "name": "",
+        "text": "Clicks on web pages are now real clicks, even in background mode. Before, a background press on Gmail's Subject or body box didn't put the cursor there, so nothing got typed and Neon kept retrying."
+      },
+      {
+        "name": "",
+        "text": "Instant Gmail commands, no AI needed: \"compose email\", \"email name@gmail.com\", \"open inbox\", \"open sent mail\", \"open spam in Gmail\", \"search Gmail for invoice\", \"find refund in my mail\"."
+      },
+      {
+        "name": "",
+        "text": "When the AI writes an email, it now types the address and presses Tab to accept it (no more clicking the suggestion over and over), then tabs to Subject and the message. It may not say it typed something unless it really did."
+      },
+      {
+        "name": "",
+        "text": "Gmail compose opens in Chrome, where you're signed in."
+      },
+      {
+        "name": "",
+        "text": "\"Close the Chrome tab\", \"close tab in Chrome\", \"chrome ka tab band karo\" close only the tab, even when Neon or another app is in front: Neon brings Chrome forward first."
+      },
+      {
+        "name": "",
+        "text": "In background mode Neon's own blue pointer now glides to every control it presses, so you can see where it clicked while your real mouse stays put."
+      }
+    ]
+  }
+]

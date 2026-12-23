@@ -244,6 +244,9 @@ const korean = {
   "{from} hit its limit. Switched to {to}.":
     "{from} 한도에 도달했습니다. {to}(으)로 전환했습니다.",
   "Something went wrong. Try again.": "문제가 생겼습니다. 다시 시도하세요.",
+  "Step {now}": "{now}단계",
+  "Shows and hides Neon": "Neon 표시 및 숨기기",
+  "Talk to Neon": "Neon에게 말하기",
   "{service} didn’t accept your key": "{service}에서 키를 승인하지 않았습니다",
   "It may have been deleted or replaced. Paste a new one to carry on.":
     "키가 삭제되거나 교체되었을 수 있습니다. 계속하려면 새 키를 붙여넣으세요.",
@@ -981,6 +984,9 @@ const simplifiedChinese = {
   "{from} hit its limit. Switched to {to}.":
     "{from} 已达到上限。已切换到 {to}。",
   "Something went wrong. Try again.": "出了点问题。请重试。",
+  "Step {now}": "第 {now} 步",
+  "Shows and hides Neon": "显示和隐藏 Neon",
+  "Talk to Neon": "与 Neon 对话",
   "{service} didn’t accept your key": "{service} 未接受你的密钥",
   "It may have been deleted or replaced. Paste a new one to carry on.":
     "它可能已被删除或替换。请粘贴新密钥以继续。",
@@ -1755,6 +1761,9 @@ const traditionalChinese = {
   "{from} hit its limit. Switched to {to}.":
     "{from} 已達到上限。已切換到 {to}。",
   "Something went wrong. Try again.": "出了點問題。請再試一次。",
+  "Step {now}": "第 {now} 步",
+  "Shows and hides Neon": "顯示和隱藏 Neon",
+  "Talk to Neon": "與 Neon 對話",
   "{service} didn’t accept your key": "{service} 未接受你的金鑰",
   "It may have been deleted or replaced. Paste a new one to carry on.":
     "它可能已被刪除或替換。請貼上新金鑰以繼續。",

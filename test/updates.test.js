@@ -341,7 +341,7 @@ test("dashboard detects a Windows update and installs only the displayed version
   });
   const phases = [];
   client.changed = () => phases.push(client.status.phase);
-  client.announce = (version) => events.push(version);
+  client.announce = ({ version }) => events.push(version);
   client.enabled = true;
   engine.checkForUpdates = async () => ({
     isUpdateAvailable: true,
@@ -403,4 +403,47 @@ test("disabled daily checks make no request and manual checks recover from offli
   assert.equal(client.status.phase, "offline");
   await client.scan();
   assert.equal(client.status.phase, "current");
+});
+
+test("an update brings the notes of every version in between, newest first", () => {
+  const notes = (version, body) => ({
+    ...release(version, "win-x64-Setup.exe", "latest.yml"),
+    body,
+  });
+  const { news } = findUpdate(
+    [
+      notes(
+        "1.2.0",
+        "# Neon 1.2.0 — faster\n\n- **Songs.** Plays [any](https://example.org) *song*.\n  Also slowly.\n- <img src=x onerror=alert(1)>",
+      ),
+      notes("1.1.0", "- One thing"),
+      notes("1.0.0", "- Old"),
+      { ...notes("1.3.0", "- Secret"), draft: true },
+    ],
+    "1.0.0",
+    "win32",
+    "x64",
+  );
+  assert.deepEqual(news, [
+    {
+      version: "1.2.0",
+      title: "faster",
+      points: [
+        { name: "Songs", text: "Plays any song. Also slowly." },
+        { name: "", text: "<img src=x onerror=alert(1)>" },
+      ],
+    },
+    { version: "1.1.0", title: "", points: [{ name: "", text: "One thing" }] },
+  ]);
+});
+test("the notes inside the app are the newest release notes", () => {
+  const { text, target } = require("../scripts/news");
+  assert.equal(
+    require("node:fs").readFileSync(target, "utf8").replaceAll("\r\n", "\n"),
+    text(),
+    "Run `npm run news`.",
+  );
+  const [latest] = JSON.parse(text());
+  assert.equal(latest.version, require("../package.json").version);
+  assert.ok(latest.points.length);
 });

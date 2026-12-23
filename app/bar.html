@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="night">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -15,7 +15,12 @@
   <body>
     <main id="bar" class="surface">
       <form id="command">
-        <img src="neon.svg" alt="" title="Drag to move Neon" />
+        <button id="orb" type="button" aria-label="Talk to Neon">
+          <img src="neon.svg" alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5 10 17.5 19 7" />
+          </svg>
+        </button>
         <canvas id="wave" hidden></canvas>
         <i id="rec" hidden></i>
         <input
@@ -26,8 +31,10 @@
           spellcheck="false"
           aria-label="Tell Neon what to do"
         />
-        <span id="words" dir="auto" hidden></span>
-        <i id="mark" class="st" hidden></i>
+        <div id="text" hidden>
+          <span id="words" dir="auto"></span>
+          <small id="small"></small>
+        </div>
         <button id="carry" type="button" class="btn pri sm" hidden>
           Carry on
         </button>
@@ -44,14 +51,7 @@
           title="Start listening"
           aria-label="Start listening"
         ></button>
-        <button
-          id="stop"
-          type="button"
-          class="rnd stop"
-          title="Stop"
-          aria-label="Stop"
-          hidden
-        ></button>
+        <button id="stop" type="button" class="btn sec" hidden></button>
         <button
           id="hideBar"
           type="button"
@@ -63,11 +63,6 @@
       <section id="sheet" hidden></section>
       <section id="settings" hidden></section>
     </main>
-    <div id="barHint" hidden>
-      <div class="surface" role="status">
-        <kbd></kbd><span>Show / hide bar</span>
-      </div>
-    </div>
     <div id="live" class="sr" role="status"></div>
     <script src="i18n.js"></script>
     <script src="ai.js"></script>

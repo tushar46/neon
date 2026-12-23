@@ -10,725 +10,895 @@
     <link rel="stylesheet" href="neon.css" />
   </head>
   <body>
-    <aside>
-      <strong class="brand"
-        ><svg viewBox="0 0 48 48" aria-hidden="true">
-          <defs>
-            <linearGradient id="brandInk" x1="0" y1="0" x2="1" y2="1">
-              <stop stop-color="#5ffbf1" />
-              <stop offset=".55" stop-color="#4ea8ff" />
-              <stop offset="1" stop-color="#d16bff" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M11 37V11L37 37V11"
-            fill="none"
-            stroke="url(#brandInk)"
-            stroke-width="6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          /></svg
-        >Neon</strong
-      >
-      <nav>
-        <button data-tab="home" class="selected">
-          <i data-icon="home"></i>Home</button
-        ><button data-tab="voice"><i data-icon="mic"></i>Voice</button
-        ><button data-tab="models"><i data-icon="link"></i>Connections</button
-        ><button data-tab="tasks">
-          <i data-icon="tasks"></i>Tasks
-          <span id="taskCount" hidden></span></button
-        ><button data-tab="history"><i data-icon="clock"></i>Activity</button
-        ><button data-tab="guide"><i data-icon="spark"></i>Guide</button>
-      </nav>
-      <div class="push"></div>
-      <button id="barToggle" data-op="bar" aria-pressed="false">
-        <i data-icon="float"></i>Floating bar
-        <span aria-hidden="true"></span></button
-      ><button data-op="main"><i data-icon="settings"></i>Settings</button>
-      <div class="theme">
-        <button data-theme="light">Light</button
-        ><button data-theme="dark">Dark</button
-        ><button data-theme="system">Auto</button>
-      </div>
-    </aside>
-    <main>
-      <header>
-        <button data-tab="models" id="model">Local commands</button
-        ><span class="push"></span><span id="hands" hidden>Hands-free</span>
-        <div id="updates">
-          <button
-            id="upgrade"
-            type="button"
-            aria-label="Check for updates"
-            aria-describedby="release"
+    <nav aria-label="Neon">
+      <svg class="mark" viewBox="0 0 48 48" role="img" aria-label="Neon">
+        <defs>
+          <linearGradient
+            id="brandInk"
+            gradientUnits="userSpaceOnUse"
+            x1="6"
+            y1="40"
+            x2="42"
+            y2="8"
           >
+            <stop class="ink1" />
+            <stop class="ink2" offset=".5" />
+            <stop class="ink3" offset="1" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M9 37.5V17.5A6.5 6.5 0 0 1 21.77 15.8L26.23 32.2A6.5 6.5 0 0 0 39 30.5V10.5"
+        />
+      </svg>
+      <button data-tab="home" class="selected">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z" /></svg
+        >Home
+      </button>
+      <button data-tab="history">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12h4l3-7 4 14 3-7h4" /></svg
+        >Activity
+      </button>
+      <button data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
+          /></svg
+        >Settings
+      </button>
+      <span class="push"></span>
+      <div id="updates">
+        <button
+          id="upgrade"
+          class="round"
+          type="button"
+          aria-label="Check for updates"
+          aria-describedby="release"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" />
+          </svg>
+        </button>
+        <div id="updateCard">
+          <div class="updatePanel">
+            <div class="updateLine">
+              <b id="release" role="status"></b><span id="updatePercent"></span>
+            </div>
+            <progress
+              id="updateBar"
+              max="100"
+              aria-label="Update download"
+              hidden
+            ></progress>
+            <div id="updateHint"></div>
+            <div id="updateNews" class="news" tabindex="0" hidden></div>
+            <button class="pill strong" id="updateNow" hidden></button>
+          </div>
+        </div>
+      </div>
+      <button id="flip" class="round" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="fill" d="M12 4a8 8 0 0 1 0 16z" />
+        </svg>
+      </button>
+    </nav>
+    <section id="home">
+      <div class="stage">
+        <header>
+          <span id="privacy"
+            ><i id="dot"></i><span id="status">Ready</span></span
+          >
+          <button class="pill" data-op="stop" id="stop" hidden>
+            Stop <kbd>Esc</kbd>
+          </button>
+        </header>
+        <div class="center">
+          <canvas id="line" role="img"></canvas>
+          <div aria-live="polite">
+            <h1 id="state">Ready when you are</h1>
+            <p id="hint"></p>
+          </div>
+        </div>
+        <form>
+          <button type="button" id="mic" data-op="voice" title="Talk to Neon">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
-                d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
+                d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v3"
               />
             </svg>
           </button>
-          <div id="updateCard">
-            <div class="updatePanel">
-              <div class="updateLine">
-                <b id="release" role="status"></b
-                ><span id="updatePercent"></span>
-              </div>
-              <progress
-                id="updateBar"
-                max="100"
-                aria-label="Update download"
-                hidden
-              ></progress>
-              <div id="updateHint"></div>
-              <label
-                ><input id="daily" type="checkbox" /> Check GitHub daily</label
+          <input
+            id="prompt"
+            placeholder="Or type it here"
+            aria-label="Tell Neon what to do"
+            maxlength="5000"
+            autocomplete="off"
+          />
+          <button id="send" title="Send" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 19V5M6 11l6-6 6 6" />
+            </svg>
+          </button>
+        </form>
+        <div class="examples">
+          <button data-text="Play Kesariya on YouTube">
+            Play Kesariya on YouTube</button
+          ><button data-text="Notepad kholo">Notepad kholo</button
+          ><button data-tab="guide">What can Neon do?</button>
+        </div>
+        <button id="credit" data-op="credit" title="github.com/tushar46">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 21S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 21 12 21z"
+            /></svg
+          >Vibe coded by <b>Tushar Kumar Sahu</b>
+        </button>
+      </div>
+      <aside aria-label="This command">
+        <div class="sideHead">
+          <h2 id="panelTitle">How a command runs</h2>
+          <span id="clock"></span>
+        </div>
+        <ol id="flow"></ol>
+        <div class="pair" id="after" hidden>
+          <button class="pill" id="again">Do it again</button
+          ><button class="pill" id="wrong">Not what I said</button>
+        </div>
+        <span class="push"></span>
+        <div class="facts">
+          <button data-start data-windows id="factWake">
+            <span>Hey Neon</span><b></b>
+          </button>
+          <button data-goto="mouse" id="factMouse">
+            <span>Mouse</span><b></b>
+          </button>
+          <button data-goto="mouse" id="factAds">
+            <span>YouTube ads</span><b></b>
+          </button>
+          <button data-goto="mouse" id="factAsk">
+            <span>Asks first</span><b></b>
+          </button>
+          <button data-op="bar" id="factBar">
+            <span>Floating bar</span><b></b>
+          </button>
+        </div>
+      </aside>
+    </section>
+    <section hidden id="history" class="page">
+      <div class="top">
+        <div>
+          <h1>Today</h1>
+          <p class="lead">
+            Every command, how long each part took, and what to fix.
+          </p>
+        </div>
+        <span class="choice" role="group" aria-label="Show"
+          ><button data-show="all" aria-pressed="true">All</button
+          ><button data-show="bad" aria-pressed="false">
+            Needs a look
+          </button></span
+        >
+      </div>
+      <div class="legend">
+        <span class="hear">Hearing you</span><span class="decide">Deciding</span
+        ><span class="act">Doing it</span>
+      </div>
+      <ul id="commands"></ul>
+      <p class="empty" id="noCommands">
+        Nothing yet. Say or type a command and it shows up here.
+      </p>
+      <details class="log">
+        <summary>All messages</summary>
+        <p class="note">Kept on this PC until you close Neon.</p>
+        <div id="feed" role="log"></div>
+      </details>
+      <button class="pill" id="clear">Clear</button>
+    </section>
+    <section hidden id="settings" class="page">
+      <h1>Settings</h1>
+      <div class="split">
+        <div class="picks" role="group" aria-label="Sections">
+          <button data-part="voice" aria-pressed="true">Voice</button>
+          <button data-part="ai" aria-pressed="false">AI and keys</button>
+          <button data-part="mouse" aria-pressed="false">
+            Mouse and screen
+          </button>
+          <button data-part="memory" aria-pressed="false">Memory</button>
+          <button data-part="tasks" aria-pressed="false">
+            Reminders and research <span id="taskCount" hidden></span>
+          </button>
+          <button data-part="look" aria-pressed="false">Look and speed</button>
+        </div>
+        <div class="parts">
+          <div class="part" id="part-voice">
+            <h2>Voice</h2>
+            <p class="lead">How Neon hears you and answers.</p>
+            <div class="row" data-windows>
+              <span class="what"
+                ><b>Hey Neon</b
+                ><small
+                  >Wake Neon without touching the PC. Windows listens on this PC
+                  only.</small
+                ></span
+              >
+              <button class="pill" data-start>Turn on</button>
+            </div>
+            <div class="row" data-windows>
+              <span class="what"
+                ><b>After “Hey Neon”</b
+                ><small><span id="modeInfo"></span></small
+              ></span>
+              <select id="mode" aria-label="After Hey Neon">
+                <option value="local">Local commands</option>
+                <option value="live">Start AI voice</option>
+              </select>
+            </div>
+            <div class="row">
+              <span class="what"
+                ><b>Microphone</b
+                ><small
+                  >Used by live voice and the test. Local dictation and “Hey
+                  Neon” use the Windows default.</small
+                ></span
+              >
+              <select id="micInput" aria-label="Microphone">
+                <option value="">System default</option>
+              </select>
+            </div>
+            <div class="row">
+              <span class="what"
+                ><b>Test the microphone</b
+                ><small id="micResult" role="status"
+                  >Speak for a few seconds. Nothing is recorded or sent.</small
+                ><meter
+                  id="micLevel"
+                  min="0"
+                  max="100"
+                  value="0"
+                  hidden
+                  aria-label="Microphone level"
+                ></meter
+              ></span>
+              <button class="pill" id="checkMic">Test</button>
+            </div>
+            <div class="row" data-windows>
+              <span class="what"
+                ><b>Windows microphone settings</b
+                ><small
+                  >If Neon can't hear you, check these two first.</small
+                ></span
+              >
+              <span class="pair"
+                ><button class="pill" data-op="micPrivacy">Privacy</button
+                ><button class="pill" data-op="micSound">Sound</button></span
+              >
+            </div>
+            <div id="spaceCard">
+              <p class="note" id="macBarHint" hidden></p>
+              <label class="row">
+                <span class="what"
+                  ><b>Space shortcuts</b
+                  ><small
+                    >Double-tap Space to start or stop. Tap once to mute while
+                    Neon listens.</small
+                  ></span
+                ><input type="checkbox" class="switch" id="spaceShortcuts" />
+              </label>
+            </div>
+            <div id="chatAudioOption" hidden>
+              <label class="row">
+                <span class="what"
+                  ><b>Direct ChatGPT audio</b
+                  ><small id="chatAudioHint"></small></span
+                ><input type="checkbox" class="switch" id="chatAudio" />
+              </label>
+            </div>
+            <label class="row">
+              <span class="what"
+                ><b>Voice replies</b
+                ><small>Gemini Live answers you out loud.</small></span
+              ><input type="checkbox" class="switch" id="liveReplies" />
+            </label>
+            <label class="row" data-windows>
+              <span class="what"
+                ><b>Read out typed commands</b
+                ><small
+                  >Speaks the reply when you type. Off while Neon
+                  listens.</small
+                ></span
+              ><input type="checkbox" class="switch" id="speak" />
+            </label>
+            <label class="row">
+              <span class="what"
+                ><b>Soft chime</b
+                ><small>When Neon starts and stops listening.</small></span
+              ><input type="checkbox" class="switch" id="sound" />
+            </label>
+            <div class="row" data-windows>
+              <span class="what"
+                ><b>Language and voice</b
+                ><small
+                  >Speak English, Hindi or both. Dictate types what you say,
+                  once.</small
+                ></span
+              >
+              <span class="pair"
+                ><button class="pill" data-op="voice-settings">Change</button
+                ><button class="pill" data-op="dictate">Dictate</button></span
               >
             </div>
           </div>
-        </div>
-        <span id="privacy">Mic off</span
-        ><button data-op="stop" id="stop">■ Stop <kbd>Esc</kbd></button>
-      </header>
-      <section id="home">
-        <div class="center">
-          <div id="wave"></div>
-          <h1 id="state">What shall we do today?</h1>
-          <p id="hint">Speak naturally or type a task.</p>
-          <div id="taskPlan" hidden role="status" aria-live="polite">
-            <div>
-              <strong id="planIndex"></strong><span id="planAction"></span>
+          <div class="part" id="part-ai" hidden>
+            <h2>AI and keys</h2>
+            <p class="lead">Your own keys. They stay encrypted on this PC.</p>
+            <div class="row">
+              <span class="what"
+                ><b><span id="provider">Local commands</span></b
+                ><small><span id="detail"></span></small
+              ></span>
+              <button class="pill strong" data-op="ai">Choose AI</button>
             </div>
-            <progress
-              id="planBar"
-              aria-label="Steps complete"
-              value="0"
-              max="1"
-            ></progress>
-          </div>
-          <form>
-            <input
-              id="prompt"
-              placeholder="Tell Neon what to do…"
-              aria-label="Command"
-              maxlength="5000"
-              autocomplete="off"
-            /><button
-              type="button"
-              id="mic"
-              data-op="voice"
-              title="Use microphone"
-            >
-              <i data-icon="mic"></i></button
-            ><button id="send" class="primary" title="Send">
-              <i data-icon="arrow"></i>
-            </button>
-          </form>
-          <div class="examples">
-            <button data-text="Notepad kholo">Take a note</button
-            ><button data-text="show numbers">Show controls</button
-            ><button data-text="YouTube par AI tutorials search karo">
-              Find a video
-            </button>
-          </div>
-          <button class="wake" data-start data-windows>
-            Enable “Hey Neon”
-          </button>
-          <button class="guideLink" data-tab="guide">What can Neon do?</button>
-        </div>
-        <footer>
-          <button data-op="bar">Floating bar <kbd id="hotkey"></kbd></button
-          ><button id="credit" data-op="credit" title="github.com/tushar46">
-            <span class="heart" aria-hidden="true">❤️</span> Vibe coded by
-            <b>Tushar Kumar Sahu</b></button
-          ><button data-tab="history" id="latest">View activity</button>
-        </footer>
-      </section>
-      <section id="voice" hidden>
-        <h1>Voice</h1>
-        <p>Wake Neon once, then give follow-up commands.</p>
-        <article>
-          <h3>Microphone check</h3>
-          <p>
-            Speak for a few seconds. This test runs locally without recording or
-            sending audio.
-          </p>
-          <div class="micSource">
-            <label for="micInput">Audio input</label>
-            <select id="micInput">
-              <option value="">System default</option>
-            </select>
-          </div>
-          <button id="checkMic">Test microphone</button>
-          <meter
-            id="micLevel"
-            min="0"
-            max="100"
-            value="0"
-            hidden
-            aria-label="Microphone level"
-          ></meter>
-          <p id="micResult" role="status"></p>
-          <p data-windows>
-            Live voice and the test use this input. Local dictation and “Hey
-            Neon” use the Windows default.
-          </p>
-          <button data-windows data-op="micPrivacy">Microphone privacy</button>
-          <button data-windows data-op="micSound">
-            Windows sound settings
-          </button>
-          <div id="chatAudioOption" hidden>
-            <label
-              ><input type="checkbox" id="chatAudio" /> Use direct ChatGPT
-              audio</label
-            >
-            <p id="chatAudioHint"></p>
-          </div>
-        </article>
-        <article id="pointerCard">
-          <label><input type="checkbox" id="smartMouse" /> Smart mouse</label>
-          <p>
-            Watch the pointer move to a named button. After a click, it returns
-            to where it started. Move the mouse to take over. Neon can also
-            check English labels at 2× zoom on this device. A match based only
-            on a screenshot requires confirmation.
-          </p>
-          <p>
-            Try “Move the mouse to Save”, then “Click it”. If two buttons match,
-            say “the right one” or “right wala”.
-          </p>
-          <div id="backgroundRow" hidden>
-            <label
-              ><input type="checkbox" id="backgroundMode" /> Background
-              mode</label
-            >
-            <p>
-              Neon presses buttons, checkboxes, tabs and menu items through
-              Windows without touching your mouse, and fills empty text boxes in
-              one go without your keyboard, so you can keep working while it
-              does. Anything Windows can't press gets a quick normal click, and
-              the pointer jumps straight back. Typing on your keyboard still
-              pauses Neon.
+            <div class="row">
+              <span class="what"
+                ><b>Your API keys</b
+                ><small
+                  >OpenAI, Google Gemini, Claude, OpenRouter and more. Keys stay
+                  encrypted on this PC. If one AI hits its limit, Neon carries
+                  on with the next.</small
+                ></span
+              >
+              <button class="pill" data-op="key">Add a key</button>
+            </div>
+            <div class="row">
+              <span class="what"
+                ><b>Your own AI server</b
+                ><small
+                  >Any OpenAI-compatible server that can see pictures, such as
+                  Ollama.</small
+                ></span
+              >
+              <span class="pair"
+                ><button class="pill" data-op="server">Connect</button
+                ><button class="pill" id="copy">Copy Ollama URL</button></span
+              >
+            </div>
+            <div class="row tall" id="groqCard">
+              <span class="what"
+                ><b>Fast cloud speech</b
+                ><small id="groqStatus" role="status"></small
+                ><small
+                  >Turns your voice into text with a Groq key, usually much
+                  faster than this PC. Your voice clip goes to Groq.</small
+                ></span
+              >
+              <span class="fields"
+                ><input
+                  id="groqKey"
+                  type="password"
+                  autocomplete="off"
+                  placeholder="gsk_…"
+                  aria-label="Groq API key"
+                  maxlength="200"
+                /><button class="pill" id="saveGroq">Save</button
+                ><button class="pill" id="forgetGroq" hidden>
+                  Remove
+                </button></span
+              >
+            </div>
+            <div class="row tall" id="mcpCard" hidden>
+              <span class="what"
+                ><b>Use Neon from other AI apps</b
+                ><small
+                  >Claude Desktop, Claude Code, Cursor and any MCP app can hand
+                  Neon tasks on this PC. Put your own Anthropic or OpenRouter
+                  key in place of the placeholder.</small
+                ></span
+              >
+              <button class="pill" id="copyMcp">Copy setup</button>
+              <details>
+                <summary>Show the setup</summary>
+                <pre id="mcpConfig" tabindex="0"></pre>
+              </details>
+            </div>
+            <p class="note">
+              Your AI can receive your screen, voice and text while it works.
+              Check its price, and close private windows first.
             </p>
           </div>
-          <div id="adsRow" hidden>
-            <label
-              ><input type="checkbox" id="skipAds" /> Skip YouTube ads</label
-            >
-            <p>
-              While YouTube is in front, Neon presses Skip the moment an ad
-              allows it, on every video, with no command. Ads YouTube doesn't
-              let anyone skip still play.
+          <div class="part" id="part-mouse" hidden>
+            <h2>Mouse and screen</h2>
+            <p class="lead">How Neon works on your screen.</p>
+            <div id="backgroundRow" hidden>
+              <label class="row">
+                <span class="what"
+                  ><b>Keep my mouse free</b
+                  ><small
+                    >Neon works in the background without moving your mouse.
+                    What Windows can't press that way gets one quick
+                    click.</small
+                  ></span
+                ><input type="checkbox" class="switch" id="backgroundMode" />
+              </label>
+            </div>
+            <div id="pointerCard">
+              <label class="row">
+                <span class="what"
+                  ><b>Show Neon's pointer</b
+                  ><small
+                    >Watch where Neon goes and clicks. Your pointer returns to
+                    where it was.</small
+                  ></span
+                ><input type="checkbox" class="switch" id="smartMouse" />
+              </label>
+            </div>
+            <label class="row">
+              <span class="what"
+                ><b>Hands-free</b
+                ><small id="routineInfo"
+                  >Routine steps run without asking. Esc stops Neon.</small
+                ></span
+              ><input type="checkbox" class="switch" id="routine" />
+            </label>
+            <div class="row">
+              <span class="what"
+                ><b>When Neon asks first</b
+                ><small
+                  >Paying and erasing always ask, whatever you choose
+                  here.</small
+                ></span
+              >
+              <button class="pill" id="review" data-op="ask">Approvals</button>
+            </div>
+            <div id="adsRow" hidden>
+              <label class="row">
+                <span class="what"
+                  ><b>Skip YouTube ads</b
+                  ><small
+                    >As soon as YouTube allows it, on every video.</small
+                  ></span
+                ><input type="checkbox" class="switch" id="skipAds" />
+              </label>
+            </div>
+            <div class="row">
+              <span class="what"
+                ><b>A file for Neon to use</b
+                ><small id="taskFile" role="status"></small
+              ></span>
+              <span class="pair"
+                ><button class="pill" id="chooseFile">Choose</button
+                ><button class="pill" id="showFile" hidden>Show</button
+                ><button class="pill" id="forgetFile" hidden>
+                  Clear
+                </button></span
+              >
+            </div>
+          </div>
+          <div class="part" id="part-memory" hidden>
+            <h2>Memory</h2>
+            <p class="lead">What Neon remembers. You can clear it any time.</p>
+            <div id="learningCard">
+              <label class="row">
+                <span class="what"
+                  ><b>Learn from my tasks</b
+                  ><small
+                    >Repeats what worked and avoids what failed. Stays encrypted
+                    on this PC.</small
+                  ></span
+                ><input type="checkbox" class="switch" id="learning" />
+              </label>
+              <div class="row">
+                <span class="what"
+                  ><b>What Neon learned</b
+                  ><small><span id="learningInfo"></span></small
+                ></span>
+                <button class="pill" id="forgetLearning">Forget</button>
+              </div>
+            </div>
+            <div id="memoryCard">
+              <label class="row">
+                <span class="what"
+                  ><b>Remember after restart</b
+                  ><small
+                    >Keeps recent requests for up to seven days, encrypted. Off
+                    means 30 minutes, this session only.</small
+                  ></span
+                ><input type="checkbox" class="switch" id="rememberChats" />
+              </label>
+              <div class="row">
+                <span class="what"
+                  ><b>Conversation memory</b
+                  ><small><span id="memoryInfo"></span></small
+                ></span>
+                <button class="pill" id="forgetMemory">Clear</button>
+              </div>
+            </div>
+            <div id="desktopCard">
+              <label class="row">
+                <span class="what"
+                  ><b>Share window titles with the AI</b
+                  ><small
+                    >Helps it follow what you are doing. Titles can hold private
+                    words.</small
+                  ></span
+                ><input type="checkbox" class="switch" id="shareDesktop" />
+              </label>
+            </div>
+            <p class="note">
+              Neon never keeps passwords, keys or what it typed for you.
+              Clearing memory also removes saved preferences, suggestions and
+              routines.
             </p>
           </div>
-        </article>
-        <article id="spaceCard">
-          <p id="macBarHint" hidden></p>
-          <label
-            ><input type="checkbox" id="spaceShortcuts" /> Use Space
-            shortcuts</label
-          >
-          <p>
-            Double-tap Space to start or stop Neon. A live voice session shares
-            your mic and screen. Tap once to mute or unmute the mic. Screen
-            sharing continues while muted. Space also reaches the active app.
-          </p>
-        </article>
-        <article data-windows>
-          <h3>Hey Neon</h3>
-          <p>
-            Windows listens locally in English. Say “Hey Neon” or “Hi Neon”. A
-            soft chime means Neon heard you. With AI voice, just talk after the
-            chime; Neon listens for Hey Neon again when the session ends.
-          </p>
-          <select id="mode" aria-label="Wake action">
-            <option value="local">Local commands</option>
-            <option value="live">Start AI voice after wake</option>
-          </select>
-          <p id="modeInfo"></p>
-          <button class="primary" data-start>Enable “Hey Neon”</button>
-        </article>
-        <article data-windows>
-          <h3>Local phrases</h3>
-          <p>
-            Open Chrome · Open calculator · Notepad kholo · Scroll down · Scroll
-            up · Show numbers · Open YouTube · YouTube search (dictate, then
-            Send) · What can you do?
-          </p>
-          <p>
-            “Go to sleep” returns to standby. “Stop” switches the listener off.
-            Local recognition can mishear speech.
-          </p>
-        </article>
-        <article id="groqCard">
-          <h3>Fast cloud speech</h3>
-          <p>
-            Optional. Add a Groq API key and Neon turns your voice into text
-            with Whisper Large v3 Turbo in the cloud, usually much faster than
-            on this computer. Your voice clip goes to Groq. If Groq is
-            unreachable, Neon falls back to local speech.
-          </p>
-          <p id="groqStatus" role="status"></p>
-          <div class="workRow">
-            <input
-              id="groqKey"
-              type="password"
-              autocomplete="off"
-              placeholder="gsk_…"
-              aria-label="Groq API key"
-              maxlength="200"
-            />
-            <button id="saveGroq">Save</button>
-            <button id="forgetGroq" hidden>Remove</button>
+          <div class="part" id="part-tasks" hidden>
+            <h2>Reminders and research</h2>
+            <p class="lead">Jobs that run while you do something else.</p>
+            <p class="note" id="taskStorage"></p>
+            <h3>New</h3>
+            <div class="fields">
+              <select id="jobKind" aria-label="Task type">
+                <option value="research">Research</option>
+                <option value="remind">Reminder</option></select
+              ><input
+                id="jobTopic"
+                maxlength="160"
+                placeholder="What should I look up?"
+                aria-label="Topic or reminder"
+              /><input
+                id="jobAt"
+                type="datetime-local"
+                aria-label="When"
+                aria-describedby="taskHelp"
+              /><button id="jobAdd" class="pill strong">Research now</button>
+            </div>
+            <p class="note" id="taskHelp"></p>
+            <div id="jobList" aria-live="polite"></div>
+            <h3>Routines</h3>
+            <p class="note">
+              Save apps and window layouts under a name. Say the name to run it.
+            </p>
+            <div id="suggested"></div>
+            <div class="fields">
+              <input
+                id="phrase"
+                placeholder="Work mode"
+                aria-label="Routine name"
+                maxlength="42"
+              /><input
+                id="steps"
+                class="wide"
+                placeholder="Open Gmail and Maps side by side"
+                aria-label="Window commands"
+                maxlength="240"
+              /><button class="pill" id="savePhrase">Save</button>
+            </div>
+            <div id="savedPhrases"></div>
+            <h3>Preferences</h3>
+            <p class="note">
+              Things Neon should know, such as your preferred browser.
+            </p>
+            <div class="fields">
+              <input
+                id="factKey"
+                placeholder="Preferred browser"
+                aria-label="Preference name"
+                maxlength="42"
+              /><input
+                id="factText"
+                class="wide"
+                placeholder="Edge"
+                aria-label="Preference value"
+                maxlength="160"
+              /><button class="pill" id="saveFact">Save</button>
+            </div>
+            <div id="savedFacts"></div>
           </div>
-        </article>
-        <article>
-          <label
-            ><input type="checkbox" id="liveReplies" /> Play Gemini Live voice
-            replies</label
-          >
-          <label
-            ><input type="checkbox" id="sound" /> Play a soft chime when Neon
-            starts or stops listening and finishes a quick action</label
-          >
-        </article>
-        <article data-windows>
-          <label
-            ><input type="checkbox" id="speak" /> Speak replies to typed
-            commands</label
-          >
-          <p>
-            Muted while listening. Use the dashboard mic for one English voice
-            draft when no live model is connected.
-          </p>
-          <button data-op="dictate">Dictate once</button>
-          <button data-op="voice-settings">Language &amp; voice</button>
-        </article>
-      </section>
-      <section hidden id="models">
-        <h1>Connections</h1>
-        <article id="mcpCard" hidden>
-          <h3>Use Neon from Claude, Cursor and other AI apps</h3>
-          <p>
-            Neon is also an MCP server. Add it to Claude Desktop, Claude Code,
-            Cursor or any MCP client, and that assistant can hand Neon desktop
-            tasks. Clicks and typing that need approval still ask you on this
-            computer. Replace the key placeholder with your Anthropic key, or
-            use OPENROUTER_API_KEY instead.
-          </p>
-          <pre id="mcpConfig" tabindex="0"></pre>
-          <button id="copyMcp">Copy MCP config</button>
-        </article>
-        <article id="desktopCard">
-          <label
-            ><input type="checkbox" id="shareDesktop" /> Share desktop context
-            with AI</label
-          >
-          <p>
-            Include open window titles and up to 30 minutes of Neon actions with
-            supported AI requests. Titles can contain private information.
-            Switching this off clears recent desktop actions and stops sharing
-            conversation memory.
-          </p>
-        </article>
-        <article id="memoryCard">
-          <h3>Conversation memory</h3>
-          <label
-            ><input type="checkbox" id="rememberChats" /> Remember after
-            restart</label
-          >
-          <p>
-            Neon keeps up to 16 recent requests, short replies and app names for
-            30 minutes in this session. Turn this on to start a new encrypted
-            history on this device for up to seven days. Switching it off clears
-            that history.
-          </p>
-          <p>
-            If desktop sharing and saved memory are both on, supported AI
-            requests can include up to three previous exchanges. Avoid sharing
-            sensitive information.
-          </p>
-          <p id="memoryInfo"></p>
-          <p>
-            Clearing memory also removes saved preferences, suggested phrases
-            and routines. Remove research and reminders individually in Tasks.
-          </p>
-          <button id="forgetMemory">Clear memory</button>
-        </article>
-        <article id="learningCard">
-          <h3>Learning brain</h3>
-          <label
-            ><input type="checkbox" id="learning" /> Learn from my tasks</label
-          >
-          <p>
-            After each task Neon notes which keys, apps and buttons worked, what
-            failed, and any correction you gave. Next time you ask for something
-            similar, it starts with the way that worked and skips what failed,
-            so it gets faster and more reliable the more you use it.
-          </p>
-          <p>
-            Notes stay encrypted on this PC. Neon never keeps what it typed,
-            your screen, passwords or keys.
-          </p>
-          <p id="learningInfo"></p>
-          <button id="forgetLearning">Forget what Neon learned</button>
-        </article>
-        <article id="taskControls">
-          <h3>Desktop control</h3>
-          <label
-            ><input type="checkbox" id="routine" /> Hands-free for routine
-            actions</label
-          >
-          <p id="routineInfo">
-            Neon runs routine actions directly. A screenshot-only match still
-            asks for confirmation. Press Esc to stop.
-          </p>
-          <div class="fileRow">
-            <button id="chooseFile">Choose file</button>
-            <button id="showFile" hidden>Show in folder</button>
-            <button id="forgetFile" hidden>Clear</button>
+          <div class="part" id="part-look" hidden>
+            <h2>Look and speed</h2>
+            <p class="lead">Make Neon look right and run light on this PC.</p>
+            <div class="row">
+              <span class="what"
+                ><b>Theme</b
+                ><small>Same as Windows follows your PC.</small></span
+              >
+              <span class="choice" role="group" aria-label="Theme"
+                ><button data-theme="dark">Dark</button
+                ><button data-theme="light">Light</button
+                ><button data-theme="system">Same as Windows</button></span
+              >
+            </div>
+            <div class="row">
+              <span class="what"
+                ><b>Effects</b
+                ><small
+                  >Auto turns the glow down when this PC is busy. Light is the
+                  easiest on it.</small
+                ></span
+              >
+              <span class="choice" role="group" aria-label="Effects"
+                ><button data-effects="auto">Auto</button
+                ><button data-effects="full">Full</button
+                ><button data-effects="light">Light</button></span
+              >
+            </div>
+            <div class="row">
+              <span class="what"
+                ><b>Floating bar</b
+                ><small
+                  >A small Neon on top of your other apps.
+                  <span id="hotkey"></span></small
+              ></span>
+              <button
+                class="pill"
+                id="barToggle"
+                data-op="bar"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+            <label class="row">
+              <span class="what"
+                ><b>Look for updates daily</b
+                ><small id="versionInfo"></small></span
+              ><input type="checkbox" class="switch" id="daily" />
+            </label>
+            <div class="row">
+              <span class="what"
+                ><b>What’s new</b
+                ><small>What the last versions of Neon brought.</small></span
+              >
+              <button class="pill" id="showNews">Show</button>
+            </div>
+            <div id="analyticsCard" hidden>
+              <label class="row">
+                <span class="what"
+                  ><b>Share usage with Google Analytics</b
+                  ><small
+                    ><span id="analyticsInfo"
+                      >Off by default. Sends version, active time and feature
+                      counts. Never commands, screenshots, recordings or
+                      keys.</span
+                    ></small
+                  ></span
+                ><input type="checkbox" class="switch" id="analytics" />
+              </label>
+            </div>
+            <div class="row">
+              <span class="what"
+                ><b>More settings</b
+                ><small
+                  >Start with Windows, the shortcut, the pointer colour and
+                  more.</small
+                ></span
+              >
+              <button class="pill" data-op="main">Open</button>
+            </div>
+            <p class="note">
+              <button class="link" data-op="demo" id="demo" hidden>
+                Test Neon lab offline
+              </button>
+            </p>
           </div>
-          <small id="taskFile" role="status"></small>
-        </article>
-        <p>Choose how Neon understands your screen.</p>
-        <article>
-          <small>Current connection</small>
-          <h3 id="provider">Local commands</h3>
-          <p id="detail"></p>
-          <button data-op="ai">Choose model</button>
-          <button id="review" data-op="ask">Approvals</button>
-        </article>
-        <article>
-          <h3>Provider API key</h3>
-          <p>
-            OpenAI, Google Gemini, OpenRouter and more. Paste your key in the
-            secure setup window and select a Live model for streaming.
-          </p>
-          <button class="primary" data-op="key">Add API key</button>
-        </article>
-        <article>
-          <h3>Custom API</h3>
-          <p>
-            Use an OpenAI-compatible vision server with /models and
-            /chat/completions. Neon tests a sample picture first.
-          </p>
-          <button data-op="server">Connect server</button>
-          <button id="copy">Copy Ollama URL</button>
-        </article>
+        </div>
+      </div>
+    </section>
+    <section hidden id="guide" class="page">
+      <button class="pill back" data-tab="home">Back to Home</button>
+      <h1>What can Neon do?</h1>
+      <p>
+        Tap an example to put it in the box on Home, then press Send. Or say
+        “Hey Neon” and speak it, or press your floating bar shortcut.
+      </p>
+      <div class="workPanel">
+        <h3>Instant commands</h3>
+        <p>These run at once on your PC, with no AI and no waiting.</p>
+        <div class="examples">
+          <button data-text="save">Save</button>
+          <button data-text="undo">Undo</button>
+          <button data-text="copy">Copy</button>
+          <button data-text="paste">Paste</button>
+          <button data-text="refresh">Refresh</button>
+          <button data-text="full screen">Full screen</button>
+          <button data-text="new tab">New tab</button>
+          <button data-text="next tab">Next tab</button>
+          <button data-text="go back">Go back</button>
+          <button data-text="zoom in">Zoom in</button>
+          <button data-text="scroll down">Scroll down</button>
+          <button data-text="save a screenshot">Save a screenshot</button>
+        </div>
+      </div>
+      <div class="workPanel">
+        <h3>Windows shortcuts</h3>
+        <p>Neon presses the right Windows keys for you.</p>
+        <div class="examples">
+          <button data-text="show desktop">Show desktop</button>
+          <button data-text="minimize all">Minimize all</button>
+          <button data-text="task manager">Task manager</button>
+          <button data-text="clipboard history">Clipboard history</button>
+          <button data-text="snip">Snip</button>
+          <button data-text="snap left">Snap left</button>
+          <button data-text="snap right">Snap right</button>
+          <button data-text="maximize this window">Maximize this window</button>
+          <button data-text="open file explorer">Open file explorer</button>
+          <button data-text="open windows settings">
+            Open Windows settings
+          </button>
+        </div>
+      </div>
+      <div class="workPanel">
+        <h3>Open apps, sites and layouts</h3>
         <p>
-          AI requests may share the primary display, voice and text with your
-          provider. Check pricing and close sensitive windows first.
+          Any app or website by name, or two side by side. If Neon doesn't know
+          an app, it finds the closest installed one, then its website, then
+          searches Windows for it.
         </p>
-      </section>
-      <section hidden id="tasks">
-        <h1>Tasks</h1>
-        <p id="taskStorage"></p>
-        <div class="workPanel">
-          <h3>Background work</h3>
-          <div class="workRow">
-            <select id="jobKind" aria-label="Task type">
-              <option value="research">Research</option>
-              <option value="remind">Reminder</option>
-            </select>
-            <input
-              id="jobTopic"
-              maxlength="160"
-              placeholder="What should I look up?"
-              aria-label="Topic or reminder"
-            />
-          </div>
-          <div class="workRow">
-            <label for="jobAt">When</label>
-            <input
-              id="jobAt"
-              type="datetime-local"
-              aria-describedby="taskHelp"
-            />
-            <button id="jobAdd" class="primary">Research now</button>
-          </div>
-          <p id="taskHelp"></p>
-          <div id="jobList" aria-live="polite"></div>
+        <div class="examples">
+          <button data-text="open chrome">Open Chrome</button>
+          <button data-text="open youtube">Open YouTube</button>
+          <button data-text="open notepad">Open Notepad</button>
+          <button data-text="open instagram">Open Instagram</button>
+          <button data-text="open tradingview">Open TradingView</button>
+          <button data-text="compose email">Compose email</button>
+          <button data-text="open inbox">Gmail inbox</button>
+          <button data-text="search gmail for invoice">
+            Search Gmail for invoice
+          </button>
+          <button data-text="search amazon for running shoes">
+            Search Amazon for running shoes
+          </button>
+          <button data-text="google nifty 50 today">
+            Google Nifty 50 today
+          </button>
+          <button data-text="make a google form">Make a Google Form</button>
+          <button data-text="close this tab">Close this tab</button>
+          <button data-text="open device manager">Open Device Manager</button>
+          <button data-text="open wifi settings">Open Wi-Fi settings</button>
+          <button data-text="Open Gmail and Maps side by side">
+            Gmail and Maps side by side
+          </button>
+          <button data-text="undo layout">Undo the layout</button>
         </div>
-        <div class="workPanel">
-          <h3>Routines</h3>
-          <p>
-            Save a shortcut for app launches and window layouts. Say its exact
-            name or press Run.
-          </p>
-          <div id="suggested"></div>
-          <div class="workRow">
-            <input
-              id="phrase"
-              placeholder="Work mode"
-              aria-label="Routine name"
-              maxlength="42"
-            />
-            <input
-              id="steps"
-              placeholder="Open Gmail and Maps side by side"
-              aria-label="Window commands"
-              maxlength="240"
-            />
-            <button id="savePhrase">Save</button>
-          </div>
-          <div id="savedPhrases"></div>
-        </div>
-        <div class="workPanel">
-          <h3>Preferences</h3>
-          <p>
-            Set “preferred browser” for layouts or save a detail to recall
-            later. Use the same name to update it.
-          </p>
-          <div class="workRow">
-            <input
-              id="factKey"
-              placeholder="Preferred browser"
-              aria-label="Preference name"
-              maxlength="42"
-            />
-            <input
-              id="factText"
-              placeholder="Edge"
-              aria-label="Preference value"
-              maxlength="160"
-            />
-            <button id="saveFact">Save</button>
-          </div>
-          <div id="savedFacts"></div>
-        </div>
-      </section>
-      <section hidden id="guide">
-        <h1>What can Neon do?</h1>
+      </div>
+      <div class="workPanel">
+        <h3>Music and video</h3>
         <p>
-          Tap an example to put it in the box on Home, then press Send. Or say
-          “Hey Neon” and speak it, or press your floating bar shortcut.
+          Songs play straight away on YouTube, and Neon skips YouTube ads by
+          itself whenever they can be skipped.
         </p>
-        <div class="workPanel">
-          <h3>Instant commands</h3>
-          <p>These run at once on your PC, with no AI and no waiting.</p>
-          <div class="examples">
-            <button data-text="save">Save</button>
-            <button data-text="undo">Undo</button>
-            <button data-text="copy">Copy</button>
-            <button data-text="paste">Paste</button>
-            <button data-text="refresh">Refresh</button>
-            <button data-text="full screen">Full screen</button>
-            <button data-text="new tab">New tab</button>
-            <button data-text="next tab">Next tab</button>
-            <button data-text="go back">Go back</button>
-            <button data-text="zoom in">Zoom in</button>
-            <button data-text="scroll down">Scroll down</button>
-            <button data-text="save a screenshot">Save a screenshot</button>
-          </div>
+        <div class="examples">
+          <button data-text="play Kesariya">Play Kesariya</button>
+          <button data-text="Kesariya gaana bajao">Kesariya gaana bajao</button>
+          <button data-text="skip the ad">Skip the ad</button>
+          <button data-text="pause the song">Pause the song</button>
+          <button data-text="play the song">Play the song</button>
+          <button data-text="forward 10 seconds">Forward 10 seconds</button>
+          <button data-text="rewind 10 seconds">Back 10 seconds</button>
+          <button data-text="volume 40 percent">Volume 40%</button>
+          <button data-text="volume badhao">Volume badhao</button>
+          <button data-text="mute the volume">Mute the sound</button>
+          <button data-text="next song">Next song</button>
+          <button data-text="previous song">Previous song</button>
         </div>
-        <div class="workPanel">
-          <h3>Windows shortcuts</h3>
-          <p>Neon presses the right Windows keys for you.</p>
-          <div class="examples">
-            <button data-text="show desktop">Show desktop</button>
-            <button data-text="minimize all">Minimize all</button>
-            <button data-text="task manager">Task manager</button>
-            <button data-text="clipboard history">Clipboard history</button>
-            <button data-text="snip">Snip</button>
-            <button data-text="snap left">Snap left</button>
-            <button data-text="snap right">Snap right</button>
-            <button data-text="maximize this window">
-              Maximize this window
-            </button>
-            <button data-text="open file explorer">Open file explorer</button>
-            <button data-text="open windows settings">
-              Open Windows settings
-            </button>
-          </div>
+      </div>
+      <div class="workPanel">
+        <h3>Your PC</h3>
+        <p>Screen, theme and Windows itself, instantly.</p>
+        <div class="examples">
+          <button data-text="brightness 60">Brightness 60%</button>
+          <button data-text="brightness kam karo">Brightness kam karo</button>
+          <button data-text="turn on dark mode">Dark mode on</button>
+          <button data-text="light mode">Light mode</button>
+          <button data-text="open start menu">Open Start menu</button>
+          <button data-text="open notifications">Notifications</button>
+          <button data-text="open clipboard">Clipboard history</button>
+          <button data-text="switch window">Switch window</button>
+          <button data-text="lock my pc">Lock the PC</button>
         </div>
-        <div class="workPanel">
-          <h3>Open apps, sites and layouts</h3>
-          <p>
-            Any app or website by name, or two side by side. If Neon doesn't
-            know an app, it finds the closest installed one, then its website,
-            then searches Windows for it.
-          </p>
-          <div class="examples">
-            <button data-text="open chrome">Open Chrome</button>
-            <button data-text="open youtube">Open YouTube</button>
-            <button data-text="open notepad">Open Notepad</button>
-            <button data-text="open instagram">Open Instagram</button>
-            <button data-text="open tradingview">Open TradingView</button>
-            <button data-text="compose email">Compose email</button>
-            <button data-text="open inbox">Gmail inbox</button>
-            <button data-text="search gmail for invoice">
-              Search Gmail for invoice
-            </button>
-            <button data-text="search amazon for running shoes">
-              Search Amazon for running shoes
-            </button>
-            <button data-text="google nifty 50 today">
-              Google Nifty 50 today
-            </button>
-            <button data-text="make a google form">Make a Google Form</button>
-            <button data-text="close this tab">Close this tab</button>
-            <button data-text="open device manager">Open Device Manager</button>
-            <button data-text="open wifi settings">Open Wi-Fi settings</button>
-            <button data-text="Open Gmail and Maps side by side">
-              Gmail and Maps side by side
-            </button>
-            <button data-text="undo layout">Undo the layout</button>
-          </div>
+      </div>
+      <div class="workPanel">
+        <h3>Hindi and Hinglish</h3>
+        <p>Speak or type the way you talk. These work too.</p>
+        <div class="examples">
+          <button data-text="Notepad kholo">Notepad kholo</button>
+          <button data-text="Chrome kholo">Chrome kholo</button>
+          <button data-text="neeche scroll karo">Neeche scroll karo</button>
+          <button data-text="upar scroll karo">Upar scroll karo</button>
+          <button data-text="screenshot lo">Screenshot lo</button>
+          <button data-text="video pause karo">Video pause karo</button>
+          <button data-text="new tab kholo">New tab kholo</button>
+          <button data-text="YouTube par AI tutorials search karo">
+            YouTube par search karo
+          </button>
         </div>
-        <div class="workPanel">
-          <h3>Music and video</h3>
-          <p>
-            Songs play straight away on YouTube, and Neon skips YouTube ads by
-            itself whenever they can be skipped.
-          </p>
-          <div class="examples">
-            <button data-text="play Kesariya">Play Kesariya</button>
-            <button data-text="Kesariya gaana bajao">
-              Kesariya gaana bajao
-            </button>
-            <button data-text="skip the ad">Skip the ad</button>
-            <button data-text="pause the song">Pause the song</button>
-            <button data-text="play the song">Play the song</button>
-            <button data-text="forward 10 seconds">Forward 10 seconds</button>
-            <button data-text="rewind 10 seconds">Back 10 seconds</button>
-            <button data-text="volume 40 percent">Volume 40%</button>
-            <button data-text="volume badhao">Volume badhao</button>
-            <button data-text="mute the volume">Mute the sound</button>
-            <button data-text="next song">Next song</button>
-            <button data-text="previous song">Previous song</button>
-          </div>
-        </div>
-        <div class="workPanel">
-          <h3>Your PC</h3>
-          <p>Screen, theme and Windows itself, instantly.</p>
-          <div class="examples">
-            <button data-text="brightness 60">Brightness 60%</button>
-            <button data-text="brightness kam karo">Brightness kam karo</button>
-            <button data-text="turn on dark mode">Dark mode on</button>
-            <button data-text="light mode">Light mode</button>
-            <button data-text="open start menu">Open Start menu</button>
-            <button data-text="open notifications">Notifications</button>
-            <button data-text="open clipboard">Clipboard history</button>
-            <button data-text="switch window">Switch window</button>
-            <button data-text="lock my pc">Lock the PC</button>
-          </div>
-        </div>
-        <div class="workPanel">
-          <h3>Hindi and Hinglish</h3>
-          <p>Speak or type the way you talk. These work too.</p>
-          <div class="examples">
-            <button data-text="Notepad kholo">Notepad kholo</button>
-            <button data-text="Chrome kholo">Chrome kholo</button>
-            <button data-text="neeche scroll karo">Neeche scroll karo</button>
-            <button data-text="upar scroll karo">Upar scroll karo</button>
-            <button data-text="screenshot lo">Screenshot lo</button>
-            <button data-text="video pause karo">Video pause karo</button>
-            <button data-text="new tab kholo">New tab kholo</button>
-            <button data-text="YouTube par AI tutorials search karo">
-              YouTube par search karo
-            </button>
-          </div>
-        </div>
-        <div class="workPanel">
-          <h3>Tasks your AI does for you</h3>
-          <p>
-            Neon looks at your screen and clicks, types and uses shortcuts step
-            by step until it's done.
-          </p>
-          <div class="examples">
-            <button
-              data-text="Search YouTube for lo-fi music and play the first video"
-            >
-              Play lo-fi on YouTube
-            </button>
-            <button
-              data-text="Write a polite leave request email in Gmail for tomorrow"
-            >
-              Write an email
-            </button>
-            <button data-text="Summarize what is on my screen in three points">
-              Explain my screen
-            </button>
-            <button data-text="Fill this form with my details">
-              Fill a form
-            </button>
-            <button
-              data-text="Find the cheapest flight from Delhi to Mumbai next Friday"
-            >
-              Find flights
-            </button>
-            <button data-text="Turn on dark mode in Windows settings">
-              Dark mode
-            </button>
-            <button data-text="Put Chrome on the left and VS Code on the right">
-              Two apps side by side
-            </button>
-            <button
-              data-text="Research the best budget laptops this year and save a summary in Notepad"
-            >
-              Research for later
-            </button>
-          </div>
-        </div>
-        <div class="workPanel">
-          <h3>Good to know</h3>
-          <ul>
-            <li>Press Esc to stop Neon at any time.</li>
-            <li>
-              Moving your mouse pauses Neon. Turn on Background mode under Voice
-              to keep working while Neon clicks and types.
-            </li>
-            <li>
-              If your AI hits its limit, Neon switches to another AI you saved a
-              key for and carries on.
-            </li>
-            <li>
-              Save routines like “Work mode” under Tasks and say their name to
-              run them.
-            </li>
-            <li>
-              Neon learns from every task: what worked, what failed and your
-              corrections, so similar tasks get faster and more reliable.
-            </li>
-            <li>Password boxes are hidden from every screenshot Neon takes.</li>
-          </ul>
-        </div>
-      </section>
-      <section hidden id="history">
-        <h1>Activity</h1>
-        <article id="analyticsCard" hidden>
-          <label
-            ><input
-              type="checkbox"
-              id="analytics"
-              aria-describedby="analyticsInfo"
-            />
-            Share usage with Google Analytics</label
+      </div>
+      <div class="workPanel">
+        <h3>Tasks your AI does for you</h3>
+        <p>
+          Neon looks at your screen and clicks, types and uses shortcuts step by
+          step until it's done.
+        </p>
+        <div class="examples">
+          <button
+            data-text="Search YouTube for lo-fi music and play the first video"
           >
-          <p id="analyticsInfo">
-            Optional and off by default. Google receives a random identifier,
-            device and network information, version, active time, provider
-            category and feature counts. No commands, recordings, screenshots or
-            keys. Turn this off to stop sharing and clear local analytics data.
-          </p>
-        </article>
-        <p>Recent events on this device. Cleared on exit.</p>
-        <button data-op="demo" id="demo" hidden>Test Neon lab offline</button>
-        <button id="clear">Clear</button>
-        <div id="feed" role="log"></div>
-      </section>
-    </main>
+            Play lo-fi on YouTube
+          </button>
+          <button
+            data-text="Write a polite leave request email in Gmail for tomorrow"
+          >
+            Write an email
+          </button>
+          <button data-text="Summarize what is on my screen in three points">
+            Explain my screen
+          </button>
+          <button data-text="Fill this form with my details">
+            Fill a form
+          </button>
+          <button
+            data-text="Find the cheapest flight from Delhi to Mumbai next Friday"
+          >
+            Find flights
+          </button>
+          <button data-text="Turn on dark mode in Windows settings">
+            Dark mode
+          </button>
+          <button data-text="Put Chrome on the left and VS Code on the right">
+            Two apps side by side
+          </button>
+          <button
+            data-text="Research the best budget laptops this year and save a summary in Notepad"
+          >
+            Research for later
+          </button>
+        </div>
+      </div>
+      <div class="workPanel">
+        <h3>Good to know</h3>
+        <ul>
+          <li>Press Esc to stop Neon at any time.</li>
+          <li>
+            Moving your mouse pauses Neon. Turn on “Keep my mouse free” in
+            Settings to keep working while Neon clicks and types.
+          </li>
+          <li>
+            If your AI hits its limit, Neon switches to another AI you saved a
+            key for and carries on.
+          </li>
+          <li>
+            Save routines like “Work mode” in Settings, under Reminders and
+            research, and say their name to run them.
+          </li>
+          <li>
+            Neon learns from every task: what worked, what failed and your
+            corrections, so similar tasks get faster and more reliable.
+          </li>
+          <li>Password boxes are hidden from every screenshot Neon takes.</li>
+        </ul>
+      </div>
+    </section>
+
     <dialog>
-      <h2>Enable Hey Neon?</h2>
+      <h2>Turn on Hey Neon?</h2>
       <p id="consent"></p>
-      <p>Stop switches listening off. Closing Neon ends the session.</p>
-      <button id="cancel">Cancel</button>
-      <button class="primary" id="allow">Enable microphone</button>
+      <p>Stop turns listening off. Closing Neon ends it too.</p>
+      <div class="pair">
+        <button class="pill" id="cancel">Not now</button>
+        <button class="pill strong" id="allow">Turn on</button>
+      </div>
+    </dialog>
+    <dialog id="newsDialog" aria-labelledby="newsTitle">
+      <h2 id="newsTitle"></h2>
+      <div id="newsList" class="news" tabindex="0"></div>
+      <div class="pair">
+        <button class="pill strong" id="newsClose" autofocus>Got it</button>
+      </div>
     </dialog>
     <div id="toast" hidden role="status"></div>
     <script src="mic-input.js"></script>
     <script src="mic-check.js"></script>
+    <script src="line.js"></script>
     <script src="neon-view.js"></script>
   </body>
 </html>

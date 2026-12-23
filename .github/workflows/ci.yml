@@ -55,6 +55,9 @@ jobs:
         shell: cmd
         timeout-minutes: 6
         run: call npx electron scripts/check-voice.js || call npx electron scripts/check-voice.js
+      - name: The bar and the dashboard look right and rest quietly
+        timeout-minutes: 3
+        run: npx electron scripts/check-look.js
       - name: Media helper answers cleanly
         shell: pwsh
         run: |

@@ -1,7 +1,7 @@
 {
   "name": "neon",
   "productName": "Neon",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "private": true,
   "description": "Neon: voice assistant for Windows in Hindi, English and Hinglish",
   "author": "Neon contributors",
@@ -35,7 +35,8 @@
     "assets": "node scripts/assets.js",
     "demo-previews": "node scripts/start.js scripts/demo-previews.js",
     "screenshots": "node scripts/start.js scripts/screenshots.js",
-    "costs": "node scripts/costs.js"
+    "costs": "node scripts/costs.js",
+    "news": "node scripts/news.js"
   },
   "build": {
     "appId": "app.neon.desktop",

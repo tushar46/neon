@@ -1,42 +1,67 @@
+/* Neon's look for every small window: near black, one accent gradient. */
+@font-face {
+  font-family: "Onest";
+  src: url("fonts/onest-latin.woff2") format("woff2");
+  font-weight: 100 900;
+}
 :root {
-  --color-surface-top: #15142e;
-  --color-surface-bottom: #0b0a1f;
-  --color-surface-solid: #111027;
-  --color-accent: #6d5cff;
-  --color-sky: #8fb8ff;
+  --ui: "Onest", "Segoe UI", system-ui, sans-serif;
+  --color-surface-top: #09080f;
+  --color-surface-bottom: #09080f;
+  --color-surface-solid: #09080f;
+  --color-text: #f5f3ff;
+  --color-text-2: #b3adc9;
+  --color-text-3: #938dab;
+  --color-accent: #4ea8ff;
+  --color-sky: #4ea8ff;
   --color-ice: #5ffbf1;
-  --color-well: #08071a;
-  --color-text-2: #dfdfe3;
-  --color-text-3: #bdbfc6;
-  --color-line: #ffffff22;
+  --color-well: #1a1726;
+  --color-fill: #1a1726;
+  --color-fill-hover: #342f4c;
+  --color-line: #2c2840;
+  --color-off: #3a3552;
+  --color-warn: #ffb27a;
   --surface: var(--color-surface-solid);
 }
-#bar {
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(120deg, #5ffbf180, #4ea8ff4d, #d16bff80) border-box;
-  border: 1px solid transparent;
-  box-shadow:
-    0 10px 34px -10px #4ea8ff66,
-    0 0 0 1px #ffffff0a inset;
+.btn.sec {
+  background: var(--color-fill-hover);
 }
-#command img,
-header img {
-  border-radius: 0;
-  filter: drop-shadow(0 0 6px #4ea8ffaa);
-}
-#go.mic {
-  background: linear-gradient(135deg, #5ffbf1, #4ea8ff 52%, #d16bff);
-  color: #fff;
-  box-shadow: 0 4px 16px -4px #7c5cffcc;
-}
-#go.mic:hover {
-  filter: brightness(1.1);
+.btn.sec:hover {
+  filter: brightness(1.2);
 }
 .btn.pri,
 .btn.pri:hover {
-  background: linear-gradient(135deg, #5ffbf1, #4ea8ff 52%, #d16bff);
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-surface-solid);
+}
+.btn.pri:hover {
+  filter: brightness(1.1);
+}
+.win .btn {
+  --radius-pill: 20px;
+  padding-inline: 16px;
+}
+.win .sw {
+  --radius-pill: 12px;
+}
+[aria-checked="true"] > .sw::after,
+[aria-checked="true"] .r > .sw::after {
+  background: var(--color-surface-solid);
+}
+header img {
+  border-radius: 0;
+}
+#go.mic {
+  background: var(--color-text);
+  color: var(--color-surface-solid);
+}
+#go.stop {
+  background: var(--color-accent);
+  color: var(--color-surface-solid);
+}
+#stop.rnd {
+  background: var(--color-fill-hover);
+  color: var(--color-text);
 }
 #win {
   background: var(--surface);
@@ -46,19 +71,19 @@ header img {
   opacity: 0;
 }
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not(.night) {
     color-scheme: light;
-    --color-surface-solid: #fbfbff;
-    --color-surface-top: #fbfbff;
-    --color-surface-bottom: #fbfbff;
-    --color-accent: #5b4df0;
-    --color-text: #191a1e;
-    --color-text-2: #35363d;
-    --color-text-3: #595d69;
+    --color-surface-solid: #f7f6fc;
+    --color-surface-top: #f7f6fc;
+    --color-surface-bottom: #f7f6fc;
+    --color-accent: #2563eb;
+    --color-text: #14111f;
+    --color-text-2: #565069;
+    --color-text-3: #696380;
     --color-well: #f4f5f7;
     --color-fill: #0000000c;
     --color-fill-hover: #00000016;
-    --color-line: #00000020;
+    --color-line: #d6d2e6;
     --color-on-light: #fff;
     --color-primary: #191a1e;
     --color-ok: #11795a;
@@ -67,12 +92,5 @@ header img {
     --color-stop: #b32b27;
     --color-warn: #8d5400;
     --color-outline: #777;
-  }
-  #command img,
-  header img {
-    filter: drop-shadow(0 0 4px #4ea8ff66);
-  }
-  #bar {
-    box-shadow: 0 10px 30px -12px #6d5cff55;
   }
 }

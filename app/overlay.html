@@ -13,31 +13,47 @@
       .mark.pointer {
         animation: none;
         position: absolute;
-        filter: drop-shadow(0 2px 3px #102a5355);
+        filter: drop-shadow(0 2px 3px #0000005a);
         pointer-events: none;
       }
-      /* Where Neon clicks: a neon ring, a softer echo and a bright dot. */
+      /* Neon's own mouse: a dark arrow with a cyan edge, and what it is
+         about to press. */
+      .mark.pointer b {
+        background: #09080f;
+        border: 1px solid #2c2840;
+        border-radius: 13px;
+        color: #f5f3ff;
+        font:
+          600 13px "Segoe UI",
+          system-ui,
+          sans-serif;
+        left: 24px;
+        max-width: 220px;
+        overflow: hidden;
+        padding: 5px 11px;
+        position: absolute;
+        text-overflow: ellipsis;
+        top: 26px;
+        white-space: nowrap;
+      }
+      .mark.pointer.left b {
+        left: auto;
+        right: 24px;
+      }
+      /* Where Neon clicks: a ring that lands on the spot, then an echo. The
+         white edge keeps both clear on any page. */
       .mark.pulse {
         position: absolute;
         box-sizing: border-box;
-        border: 3px solid #5ffbf1;
-        background: radial-gradient(
-          circle,
-          rgba(255, 255, 255, 0.95) 0 9%,
-          rgba(95, 251, 241, 0.35) 10% 38%,
-          rgba(209, 107, 255, 0.12) 39% 100%
-        );
-        box-shadow:
-          0 0 0 2px rgba(255, 255, 255, 0.9),
-          0 0 18px 4px rgba(95, 251, 241, 0.75),
-          0 0 36px 10px rgba(209, 107, 255, 0.45);
+        border: 3px solid #1f6feb;
+        background: #4ea8ff40;
+        box-shadow: 0 0 0 2px #ffffffe6;
         border-radius: 50%;
         pointer-events: none;
       }
       .mark.pulse.echo {
         background: none;
-        border: 2px solid #d16bff;
-        box-shadow: 0 0 14px 3px rgba(209, 107, 255, 0.6);
+        border-width: 2px;
       }
       body {
         margin: 0;

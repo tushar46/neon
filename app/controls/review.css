@@ -1,5 +1,5 @@
 main {
-  border-radius: var(--radius-sheet);
+  border-radius: 28px;
   overflow: hidden;
   width: 352px;
 }
@@ -7,8 +7,8 @@ header {
   align-items: center;
   display: flex;
   gap: 9px;
-  height: 42px;
-  padding: 0 6px 0 7px;
+  height: 60px;
+  padding: 0 12px 0 16px;
 }
 header img {
   border-radius: var(--radius-small);
@@ -26,7 +26,7 @@ header img {
   width: 56px;
 }
 section {
-  padding: 4px 16px 16px;
+  padding: 0 18px 18px;
 }
 #details {
   max-height: 160px;

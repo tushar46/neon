@@ -4,11 +4,9 @@ const panel = $("bar");
 const wave = new Wave($("wave"));
 $("gear").append(draw("gear"));
 $("go").append(draw("mic"));
-$("stop").append(draw("stop"));
 $("hideBar").append(draw("close"));
+$("orb").title = tr("Talk to Neon");
 $("hideBar").onclick = () => sky.send("hide");
-const barHint = $("barHint");
-let hintTimer;
 
 let prefs,
   // What the bar is doing. Only the main process changes it, except for a
@@ -22,6 +20,13 @@ let prefs,
   muted = false,
   audioReady = false,
   busy = false,
+  // Which step is running, and how long the last command took.
+  step = { index: 0, total: 0 },
+  took = 0,
+  // The shortcut, shown for a moment when the bar first appears.
+  keys = "",
+  keysTimer,
+  leaving,
   stream,
   context,
   audioTimer,
@@ -37,23 +42,46 @@ video.muted = true;
 
 // The window is transparent, so it must never be larger than what is drawn.
 // Grow it before the bar grows and shrink it after, or the edges are cut off.
-let size = { width: 240, height: 42 },
+let size = { width: 64, height: 64 },
   shrink;
 const measure = document.createElement("canvas").getContext("2d");
+const widthOf = (text, font) => {
+  measure.font = font;
+  return measure.measureText(text).width;
+};
+// Nothing to say and nobody here: only the mark is left.
+const resting = () =>
+  mode === "idle" &&
+  !over &&
+  !hint &&
+  !keys &&
+  !input.value &&
+  $("sheet").hidden &&
+  $("settings").hidden &&
+  !document.hasFocus?.();
 function wantedWidth() {
-  if (!$("sheet").hidden || !$("settings").hidden) return 352;
-  if (mode === "idle" && (!hint || input.value))
-    return over || input.value ? 320 : 240;
-  if (mode === "listening" && !said && !muted) return 190;
-  const style = getComputedStyle(input);
-  measure.font = style.font || style.fontSize + " sans-serif";
-  const extra = { listening: 180, paused: 88 + $("carry").offsetWidth };
-  return Math.min(
-    400,
-    Math.max(
-      220,
-      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 118),
+  if (!$("sheet").hidden || !$("settings").hidden) return 372;
+  if (resting()) return 64;
+  if (mode === "idle" && (!hint || input.value) && !keys) return 400;
+  const { fontFamily } = getComputedStyle(input);
+  const wide = Math.max(
+    // While idle, `hint` stands in the empty text box.
+    widthOf(
+      mode === "idle" && !keys ? hint : $("words").textContent || "",
+      "500 16px " + fontFamily,
     ),
+    widthOf($("small").textContent || "", "400 13px " + fontFamily),
+  );
+  // The mark, the edges, and whatever stands beside the words.
+  const beside = $("stop").hidden ? 0 : $("stop").offsetWidth + 14;
+  const extra = {
+    idle: keys ? 0 : 164,
+    listening: $("wave").hidden ? 0 : 86,
+    paused: $("carry").offsetWidth + 14,
+  };
+  return Math.min(
+    540,
+    Math.max(200, Math.ceil(wide) + 92 + beside + (extra[mode] || 0)),
   );
 }
 function resize(width, height) {
@@ -61,39 +89,33 @@ function resize(width, height) {
   size = { width, height };
   sky.send("resize", width, height);
 }
-function shortcutHint(keys) {
-  clearTimeout(hintTimer);
-  if (!keys?.length) {
-    if (barHint.hidden) return;
-    barHint.hidden = true;
-    // Immediately release the transparent strip under the bar to clicks.
-    resize(size.width, panel.offsetHeight);
+function shortcutHint(list) {
+  clearTimeout(keysTimer);
+  if (!list?.length) {
+    if (!keys) return;
+    keys = "";
   } else {
     if (mode !== "idle" || !$("settings").hidden || !$("sheet").hidden) return;
-    barHint.querySelector("kbd").textContent = keys.join(" + ");
-    barHint.hidden = false;
-    hintTimer = setTimeout(() => shortcutHint(null), 2000);
+    keys = list.join(" + ");
+    keysTimer = setTimeout(() => shortcutHint(null), 4000);
   }
-  fit();
+  refresh();
 }
 function fit() {
   const width = wantedWidth();
   panel.style.width = width + "px";
-  const height = panel.offsetHeight + barHint.offsetHeight;
+  const height = panel.offsetHeight;
   if (!height) return;
   resize(Math.max(width, size.width), Math.max(height, size.height));
   clearTimeout(shrink);
-  shrink = setTimeout(
-    () => resize(width, panel.offsetHeight + barHint.offsetHeight),
-    430,
-  );
+  shrink = setTimeout(() => resize(width, panel.offsetHeight), 330);
 }
 new ResizeObserver(fit).observe(panel);
 // Long pages scroll inside the sheet, so the bar stays in reach.
 function setRoom() {
   const room = Math.max(160, (screen.availHeight || 800) - 24);
   $("settings").style.maxHeight = room + "px";
-  $("sheet").style.maxHeight = room - 42 + "px";
+  $("sheet").style.maxHeight = room - 64 + "px";
 }
 setRoom();
 
@@ -107,29 +129,60 @@ function refresh() {
   const recording = mode === "recording";
   // Muted while listening: it says so in place of the voice.
   const quiet = muted && mode === "listening";
-  panel.classList.toggle("wide", idle && (over || typed));
+  if (keys && (!idle || running || typed || !$("sheet").hidden)) keys = "";
+  const rest = resting() && !running;
+  panel.classList.toggle("rest", rest);
+  panel.classList.toggle("wide", idle && !rest && !keys);
+  panel.classList.toggle("done", mode === "done");
   panel.classList.toggle("listening", mode === "listening");
   panel.classList.toggle("heard", mode === "listening" && !!said);
   panel.classList.toggle("muted", quiet);
-  input.hidden = !idle;
+  input.hidden = !idle || !!keys;
   input.placeholder =
     !$("sheet").hidden && $("sheet").dataset.kind === "reply"
       ? tr("Ask a follow-up…")
       : hint || tr("Ask Neon…");
-  $("words").hidden = idle || (mode === "listening" && !said && !quiet);
-  $("words").textContent = quiet ? tr("Muted · Tap Space to unmute") : said;
+  $("words").hidden =
+    (idle && !keys) || (mode === "listening" && !said && !quiet);
+  $("words").textContent = keys
+    ? keys
+    : quiet
+      ? tr("Muted · Tap Space to unmute")
+      : said;
+  // One quiet line under the words.
+  const under = keys
+    ? tr("Shows and hides Neon")
+    : mode === "listening"
+      ? quiet
+        ? ""
+        : tr("Listening")
+      : mode === "done"
+        ? took >= 100
+          ? (took / 1000).toFixed(1) + " s"
+          : ""
+        : mode === "working" && step.index
+          ? step.total
+            ? tr("Step {now} of {total}", {
+                now: step.index,
+                total: step.total,
+              })
+            : tr("Step {now}", { now: step.index })
+          : "";
+  $("small").textContent = under;
+  $("small").hidden = !under;
+  $("text").hidden = idle && !keys;
+  $("stop").textContent = tr("Stop");
   $("rec").hidden = !recording;
   $("wave").hidden = mode !== "listening" || quiet;
-  $("gear").hidden = !idle || !!prefs?.wayland;
-  $("hideBar").hidden = !idle || running || !!prefs?.wayland;
+  $("gear").hidden = !idle || !!keys || !!prefs?.wayland;
+  $("hideBar").hidden = !idle || !!keys || running || !!prefs?.wayland;
   $("carry").hidden = mode !== "paused";
-  $("mark").hidden = !["working", "done"].includes(mode);
-  $("mark").className = "st " + (mode === "done" ? "ok" : "go");
-  $("stop").hidden = !(running || recording);
+  // A finished step says so on its own. The mark still stops a live session.
+  $("stop").hidden = !(running || recording) || (mode === "done" && !busy);
   // Typing works without a microphone. The button then sends what's written.
   const voiceOff = prefs?.wayland || prefs?.voice === false;
   $("go").hidden =
-    running || recording || ["paused", "done"].includes(mode)
+    running || recording || keys || ["paused", "done"].includes(mode)
       ? true
       : voiceOff && !typed;
   $("go").classList.toggle("mic", !typed);
@@ -139,8 +192,6 @@ function refresh() {
   $("go").setAttribute("aria-label", $("go").title);
   if (mode === "listening" && !quiet) wave.start();
   else wave.stop();
-  if (!idle || running || typed || !$("settings").hidden || !$("sheet").hidden)
-    shortcutHint(null);
   fit();
 }
 function show(next, text = "") {
@@ -231,6 +282,7 @@ function showReply(text) {
 // action behind each button. Nothing here can approve anything.
 function notice({ title, text, left, right, progress }) {
   mode = "idle";
+  hint = "";
   said = "";
   const button = (kind, b) =>
     btn(kind, b.label, () => {
@@ -271,7 +323,8 @@ function fail(e) {
     right: { label: tr("OK"), act: "dismiss" },
   });
 }
-function finish({ kind, text, notice: problem }) {
+function finish({ kind, text, ms = 0, notice: problem }) {
+  took = ms;
   clearTimeout(startErrorTimer);
   if (kind === "notice") return notice(problem);
   if (kind === "paused") return show("paused", text);
@@ -295,14 +348,59 @@ function finish({ kind, text, notice: problem }) {
   }, 2000);
 }
 
+// Passing over the mark does nothing. Staying on it opens the bar.
 panel.onmouseenter = () => {
-  over = true;
-  refresh();
+  clearTimeout(leaving);
+  leaving = setTimeout(() => {
+    over = true;
+    refresh();
+  }, 220);
 };
 panel.onmouseleave = () => {
-  over = false;
-  refresh();
+  clearTimeout(leaving);
+  leaving = setTimeout(() => {
+    over = false;
+    refresh();
+  }, 450);
 };
+// The mark: a click talks to Neon, holding and moving it moves the bar.
+const orb = $("orb");
+let held;
+orb.onpointerdown = (e) => {
+  if (e.button) return;
+  orb.setPointerCapture(e.pointerId);
+  held = {
+    x: e.screenX,
+    y: e.screenY,
+    left: globalThis.screenX,
+    top: globalThis.screenY,
+    moved: false,
+  };
+};
+orb.onpointermove = (e) => {
+  if (!held) return;
+  const x = e.screenX - held.x,
+    y = e.screenY - held.y;
+  if (!held.moved && Math.hypot(x, y) < 5) return;
+  held.moved = true;
+  sky.send("drag", held.left + x, held.top + y);
+};
+orb.onpointerup = orb.onpointercancel = (e) => {
+  const was = held;
+  held = undefined;
+  orb.releasePointerCapture?.(e.pointerId);
+  if (was?.moved) orb.dataset.moved = "yes";
+};
+orb.onclick = () => {
+  if (orb.dataset.moved) return void delete orb.dataset.moved;
+  if (mode === "paused") return sky.send("next", "carry");
+  if (voice || busy) return sky.send("stop");
+  if (mode === "idle" || mode === "done") $("go").click();
+};
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("focus", () => refresh());
+  window.addEventListener("blur", () => refresh());
+}
 input.oninput = () => {
   refresh();
   if (!prefs?.wayland && input.value.length === 1) sky.send("warm");
@@ -669,10 +767,15 @@ sky.on("ui", async (name, data) => {
       if (data) show("waiting", tr("Waiting for you"));
       else if (mode === "waiting") show(voice ? "listening" : "working");
       break;
+    case "step":
+      step = data;
+      if (mode === "working") refresh();
+      break;
     case "status":
       clearTimeout(startErrorTimer);
       if (mode === "waiting" || mode === "recording") break;
-      show("working", data);
+      // The step number has a line of its own.
+      show("working", String(data).replace(/^\d+\/\d+ · /, ""));
       break;
     case "listening":
       if (voice) show("listening");
