@@ -28,6 +28,9 @@ const fail = (error) => {
 };
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "neon-look-"));
 app.setPath("userData", profile);
+// Started from a script, Electron would answer with its own version.
+const { version } = require("../package.json");
+app.getVersion = () => version;
 fs.writeFileSync(
   path.join(profile, "preferences.json"),
   JSON.stringify({

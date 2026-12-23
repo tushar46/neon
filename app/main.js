@@ -827,11 +827,11 @@ const updates = new Updates({
   shell,
   Notification,
   busy: () => busy || voice || reviewing() || hub?.occupied(),
-  // Someone with Neon in front may have an unfinished sentence in it.
+  // Someone with Neon in front may have an unfinished sentence in it, so that
+  // takes six times as long: half an hour.
   idle: () =>
-    hub?.window.isFocused() || bar?.isFocused()
-      ? 0
-      : require("electron").powerMonitor.getSystemIdleTime(),
+    require("electron").powerMonitor.getSystemIdleTime() /
+    (hub?.window.isFocused() || bar?.isFocused() ? 6 : 1),
   // The new version picks up where this one stops: Hey Neon keeps listening,
   // and nothing comes to the front when nobody asked for the restart.
   beforeRestart: (quiet = false) => {
@@ -840,7 +840,7 @@ const updates = new Updates({
       resume: {
         at: Date.now(),
         version: updates.ready?.version,
-        quiet,
+        quiet: quiet && !hub?.window.isFocused(),
         wake: hub?.waking() || undefined,
         bar: !bar.isDestroyed() && bar.isVisible(),
       },
