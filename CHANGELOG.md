@@ -2,6 +2,12 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.12.3](https://github.com/tushar46/neon/releases/tag/v1.12.3) — typing that lands everywhere
+
+- Windows typing pastes the whole text through the clipboard and restores it; keyboard typing is the fallback.
+- Background mode uses a real click when the next step types or presses keys.
+- CI: scripts/check-paste.js.
+
 ## [1.12.2](https://github.com/tushar46/neon/releases/tag/v1.12.2) — Excel typing
 
 - Office apps keep typing when focus moves to their own editor.

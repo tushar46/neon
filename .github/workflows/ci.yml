@@ -49,6 +49,8 @@ jobs:
         run: node scripts/check-background-click.js
       - name: Keyboard typing reaches a real text box
         run: node scripts/check-typing.js
+      - name: Paste typing reaches a real text box and restores the clipboard
+        run: npx electron scripts/check-paste.js
       - name: Media helper answers cleanly
         shell: pwsh
         run: |

@@ -3100,6 +3100,9 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         background() &&
         !!backgroundClicks?.ready &&
         !browserName(frontApp()?.id) &&
+        // A click that puts the cursor in a box for typing next must be a
+        // real one: a press through Windows doesn't move keyboard focus.
+        !["type", "press"].includes(steps[index + 1]?.action) &&
         !(localOnly && !before.frame);
       const quietPoint = quiet && {
         x:
@@ -3486,10 +3489,45 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             ? await backgroundClicks.fill(s.text, signal)
             : null;
         if (token !== epoch) throw Error("Cancelled");
+        // Everywhere else the whole text goes in at once through the
+        // clipboard (put back afterwards): no letter can be lost when an app
+        // moves focus or shows suggestions mid-word, and Hindi and emoji
+        // arrive exactly. The keyboard is the fallback.
+        let pasted = false;
+        if (!filled && [...s.text].length > 1) {
+          let sent = false;
+          try {
+            await paste(s.text, {
+              places: [clipboard],
+              ClipboardItem,
+              signal,
+              beforeSend: async () => {
+                await delay(40);
+                await checkKeys();
+              },
+              send: async () => {
+                sent = true;
+                await ownKeys(() => driver.press("primary+v", signal));
+                await delay(200);
+              },
+            });
+            pasted = true;
+          } catch (error) {
+            if (sent) pasted = true;
+            else if (
+              signal.aborted ||
+              error instanceof Changed ||
+              /^(?:Paused|Cancelled)/.test(String(error?.message))
+            )
+              throw error;
+            activity("paste failed, typing instead: " + String(error?.message));
+          }
+          if (token !== epoch) throw Error("Cancelled");
+        }
         activity(
-          `type ${[...s.text].length} characters ${filled ? "filled in the background" : "with the keyboard"} window=${String(target)} field=${String(field)}`,
+          `type ${[...s.text].length} characters ${filled ? "filled in the background" : pasted ? "pasted" : "with the keyboard"} window=${String(target)} field=${String(field)}`,
         );
-        if (!filled)
+        if (!filled && !pasted)
           await ownKeys(() =>
             typeWindowsText(
               s.text,
