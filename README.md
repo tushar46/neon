@@ -2,10 +2,10 @@
 
 <img src="media/banner.png" alt="Neon: Bolo. Neon kar dega." width="100%" />
 
-[![Latest release](https://img.shields.io/badge/release-v1.6.0-6d5cff?style=flat-square)](https://github.com/tushar46/neon/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v1.14.0-6d5cff?style=flat-square)](https://github.com/tushar46/neon/releases/latest)
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0e7490?style=flat-square&logo=windows)](#%EF%B8%8F-download)
 [![CI](https://img.shields.io/badge/CI-tested%20on%20Windows-22c55e?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-996%20passing-22c55e?style=flat-square)](test)
+[![Tests](https://img.shields.io/badge/tests-1100%2B%20passing-22c55e?style=flat-square)](test)
 [![MCP](https://img.shields.io/badge/MCP-server-d16bff?style=flat-square)](#-use-neon-from-claude-cursor-and-other-ai-apps)
 [![Electron](https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
@@ -48,11 +48,11 @@ Windows 10 or 11, 64-bit. Neon updates itself when a new version is out. The ins
 | 🧭 **Guide mode**                  | Neon circles the right button and explains each step without clicking anything. Good for learning a new app.                                                                                     |
 | 🔌 **MCP server**                  | Claude Desktop, Claude Code, Cursor and other AI apps can hand Neon desktop tasks.                                                                                                               |
 | 🗂️ **Routines and research**       | Save workflows, schedule tasks and run background research reports.                                                                                                                              |
-| 🎨 **Premium design**              | Glass dashboard and floating bar in Light, Dark or Auto, with your choice of overlay colour.                                                                                                     |
+| 🎨 **One live line**               | The line on Home follows your voice, fills up step by step and ends as a tick. Light, Dark or Auto, and nothing moves while Neon waits.                                                          |
 
 <div align="center">
-<img src="media/screens/floating-bar.png" alt="Neon floating bar" width="520" />
-<br/><sub>The floating bar: <b>Ctrl + Space</b> to show or hide, double-tap <b>Space</b> to talk, <b>Esc</b> to stop.</sub>
+<img src="media/screens/floating-bar.png" alt="Neon floating bar: listening, working and finished" width="88%" />
+<br/><sub>The floating bar rests as a small N above the taskbar. <b>Ctrl + Space</b> to show or hide, double-tap <b>Space</b> to talk, <b>Esc</b> to stop.</sub>
 </div>
 
 ## 🚀 Quick start

@@ -470,3 +470,39 @@ test("a second press while voice connects opens no extra microphone", async () =
   await ui("reset");
   assert.equal(stopped, 1);
 });
+
+test("at rest only the mark is left, and a click on it talks to Neon", async () => {
+  const { get, ui, sent, processors } = loadBar();
+  await ui("reset");
+  assert.equal(get("text").hidden, true);
+  await ui("barHint", ["Ctrl", "Space"]);
+  assert.equal(get("words").textContent, "Ctrl + Space");
+  assert.equal(get("prompt").hidden, true);
+  await ui("barHint", null);
+  assert.equal(get("prompt").hidden, false);
+  // Holding and moving the mark drags the bar and never starts listening.
+  const orb = get("orb");
+  orb.setPointerCapture = orb.releasePointerCapture = () => {};
+  orb.onpointerdown({ button: 0, pointerId: 1, screenX: 10, screenY: 10 });
+  orb.onpointermove({ screenX: 12, screenY: 11 });
+  assert.deepEqual(sent, []);
+  orb.onpointermove({ screenX: 40, screenY: 30 });
+  orb.onpointerup({ pointerId: 1 });
+  orb.onclick();
+  assert.equal(sent[0][0], "drag");
+  assert.equal(sent.length, 1);
+  assert.equal(processors.length, 0);
+});
+
+test("a step shows its number on its own line and a result shows its time", async () => {
+  const { get, ui } = loadBar();
+  await ui("busy", true);
+  await ui("step", { index: 2, total: 4 });
+  await ui("status", "2/4 · Opening YouTube");
+  assert.equal(get("words").textContent, "Opening YouTube");
+  assert.equal(get("small").textContent, "Step 2 of 4");
+  await ui("busy", false);
+  await ui("end", { kind: "done", text: "Playing Ghost", ms: 2600 });
+  assert.equal(get("small").textContent, "2.6 s");
+  assert.equal(get("stop").hidden, true);
+});

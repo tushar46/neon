@@ -372,8 +372,8 @@ orb.onpointerdown = (e) => {
   held = {
     x: e.screenX,
     y: e.screenY,
-    left: window.screenX,
-    top: window.screenY,
+    left: globalThis.screenX,
+    top: globalThis.screenY,
     moved: false,
   };
 };

@@ -2,6 +2,15 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.14.0](https://github.com/tushar46/neon/releases/tag/v1.14.0) — a new look that weighs nothing
+
+- New logo and a new dashboard with three places: Home, Activity and Settings. One line (app/line.js) shows listening, thinking, each step and the result.
+- Every command keeps its steps and times in memory (app/command-log.js). Home and Activity show them.
+- The floating bar rests as a 64 px mark above the taskbar, opens around the same center and is moved by its mark (app/bar-bounds.js).
+- Nothing animates at rest. The dashboard used about 60% of a core on a machine without a graphics card, and now none.
+- Neon's pointer carries the name of what it is about to press. The corner message only shows while the bar is hidden.
+- CI: scripts/check-look.js starts the real app on Windows and checks the bar's place, size, dragging, a typed command and the CPU at rest.
+
 ## [1.13.0](https://github.com/tushar46/neon/releases/tag/v1.13.0) — understands how you really talk
 
 - Songs, websites and searches are found in whole sentences (app/spoken.js) and run without the AI. New steps play_song and web_search for the AI itself.
