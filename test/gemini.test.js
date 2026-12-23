@@ -2031,3 +2031,68 @@ test("a correction, interruption or new request cancels a settling browser comma
     assert.deepEqual([...tasks, ...actions, ...chimes], []);
   }
 });
+test("a connection that ends while nothing happens is no error", async (t) => {
+  let asleep = 0;
+  const notes = [];
+  const { bot, errors } = setup(t, "gemini", {
+    asleep: () => asleep++,
+    note: (text) => notes.push(text),
+  });
+  const asking = bot.ask("hey");
+  const ws = bot.ws;
+  ws.open();
+  ws.message({ setupComplete: {} });
+  await asking;
+  ws.message({
+    serverContent: {
+      outputTranscription: { text: "Hello!" },
+      turnComplete: true,
+    },
+  });
+  await new Promise(setImmediate);
+  assert.equal(bot.turn, null);
+  ws.readyState = 3;
+  ws.emit("close", 1008, Buffer.from("Session ended for google-test"));
+  assert.deepEqual(errors, []);
+  assert.equal(asleep, 1);
+  assert.equal(bot.closed, true);
+  assert.deepEqual(notes, [
+    "Gemini closed the connection (1008): Session ended for [hidden]",
+  ]);
+});
+test("a request that did nothing yet is asked again on a new connection, once", async (t) => {
+  const { bot, errors } = setup(t);
+  const asking = bot.ask("What color?");
+  const first = bot.ws;
+  first.open();
+  first.message({ setupComplete: {} });
+  await asking;
+  first.readyState = 3;
+  first.emit("close", 1011, Buffer.from("Internal error"));
+  const second = bot.ws;
+  assert.notEqual(second, first);
+  second.open();
+  second.message({ setupComplete: {} });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(
+    second.sent.at(-1).clientContent.turns[0].parts[1].text,
+    "What color?",
+  );
+  second.readyState = 3;
+  second.emit("close", 1011, Buffer.from("Internal error"));
+  assert.deepEqual(errors, [
+    "Gemini Live disconnected. Start again to reconnect.",
+  ]);
+});
+test("a hands-free session opens a new connection by itself", async (t) => {
+  const { bot, errors } = setup(t);
+  const first = await start(bot);
+  bot.audio(Buffer.alloc(640));
+  first.readyState = 3;
+  first.emit("close", 1006, Buffer.alloc(0));
+  assert.notEqual(bot.ws, first);
+  bot.ws.open();
+  bot.ws.message({ setupComplete: {} });
+  assert.equal(bot.ready, true);
+  assert.deepEqual(errors, []);
+});

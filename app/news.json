@@ -1,5 +1,35 @@
 [
   {
+    "version": "1.14.1",
+    "title": "open an app and do something in it",
+    "points": [
+      {
+        "name": "\"Open Notepad and type 30 random words\" works",
+        "text": "What comes after \"and\" is now done inside the app. Before, Neon took it for the name of a second app and looked for it in Windows search."
+      },
+      {
+        "name": "Neon writes the text you describe",
+        "text": "Say \"type 30 random words\", \"write a poem about rain\" or \"type a leave application\" and it writes that. Say \"type hello world\" and it types exactly that."
+      },
+      {
+        "name": "\"Open a blank Notepad\"",
+        "text": "opens an empty page and leaves your older notes alone."
+      },
+      {
+        "name": "Search inside apps",
+        "text": "\"Open WhatsApp and search Savi\" now looks in WhatsApp, not on the web."
+      },
+      {
+        "name": "No false \"Completed\"",
+        "text": "If Windows search finds no such app, Neon says so."
+      },
+      {
+        "name": "No false \"Check your API key\"",
+        "text": "Google ends a connection after a while. If nothing was going on, Neon stays quiet and connects again with your next request. If you had just asked something, it asks again by itself."
+      }
+    ]
+  },
+  {
     "version": "1.14.0",
     "title": "a new look that weighs nothing",
     "points": [
@@ -154,36 +184,6 @@
       {
         "name": "",
         "text": "Includes everything in 1.12.0 and 1.12.1: real clicks on websites, instant Gmail, Chrome tab closing, opening any app, and more."
-      }
-    ]
-  },
-  {
-    "version": "1.12.1",
-    "title": "Gmail and Chrome tabs that just work",
-    "points": [
-      {
-        "name": "",
-        "text": "Clicks on web pages are now real clicks, even in background mode. Before, a background press on Gmail's Subject or body box didn't put the cursor there, so nothing got typed and Neon kept retrying."
-      },
-      {
-        "name": "",
-        "text": "Instant Gmail commands, no AI needed: \"compose email\", \"email name@gmail.com\", \"open inbox\", \"open sent mail\", \"open spam in Gmail\", \"search Gmail for invoice\", \"find refund in my mail\"."
-      },
-      {
-        "name": "",
-        "text": "When the AI writes an email, it now types the address and presses Tab to accept it (no more clicking the suggestion over and over), then tabs to Subject and the message. It may not say it typed something unless it really did."
-      },
-      {
-        "name": "",
-        "text": "Gmail compose opens in Chrome, where you're signed in."
-      },
-      {
-        "name": "",
-        "text": "\"Close the Chrome tab\", \"close tab in Chrome\", \"chrome ka tab band karo\" close only the tab, even when Neon or another app is in front: Neon brings Chrome forward first."
-      },
-      {
-        "name": "",
-        "text": "In background mode Neon's own blue pointer now glides to every control it presses, so you can see where it clicked while your real mouse stays put."
       }
     ]
   }

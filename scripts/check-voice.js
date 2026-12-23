@@ -104,10 +104,16 @@ const shot = async (name) => {
 };
 
 class Socket extends EventEmitter {
+  static typed;
   readyState = 0;
   sent = [];
+  constructor(...args) {
+    super(...args);
+    Socket.typed?.(this);
+  }
   send(json) {
     this.sent.push(JSON.parse(json));
+    this.onSend?.(this.sent.at(-1));
   }
   message(event) {
     this.emit("message", Buffer.from(JSON.stringify(event)));
@@ -168,7 +174,21 @@ function boot(state) {
         wasStop(message);
       };
       voice = true;
-      return { bot: connect(true), stopAds };`,
+      return {
+        bot: connect(true),
+        stopAds,
+        // The same app, with the request typed instead of said.
+        typed: async (text) => {
+          if (voice) {
+            voice = false;
+            live?.close();
+            live = null;
+          }
+          await run(text);
+        },
+        resting: () => !busy && !chainTimer && !chain.length,
+        connected: () => !!live,
+      };`,
     ["require", "state", "__dirname"],
     { filename },
   )((name) => mocks[name] ?? load(name), state, path.dirname(filename));
@@ -183,9 +203,9 @@ function end(failed) {
   app.exit(failed ? 1 : 0);
 }
 setTimeout(() => {
-  say("FAIL The voice checks took longer than two minutes.");
+  say("FAIL The voice checks took longer than three minutes.");
   end(1);
-}, 120000).unref();
+}, 180000).unref();
 // Electron would show a message box and wait for a click on it.
 for (const event of ["uncaughtException", "unhandledRejection"])
   process.on(event, (error) => {
@@ -418,6 +438,96 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 40 && !/^neon-check-/.test(await title()); i++)
       await delay(250);
     await check("Double click on the Photos folder", /^Photos/);
+
+    // Typed requests. `asked` is what reached the AI, `answer` its steps.
+    let asked, answer, socket;
+    Socket.typed = (ws) => {
+      socket = ws;
+      setImmediate(() => {
+        ws.readyState = 1;
+        ws.emit("open");
+        ws.message({ setupComplete: {} });
+      });
+      ws.onSend = (m) => {
+        const text = m.clientContent?.turns[0].parts.at(-1).text;
+        if (text) {
+          asked = text;
+          setImmediate(() =>
+            ws.message({
+              toolCall: {
+                functionCalls: [
+                  {
+                    id: "typed" + ++calls,
+                    name: "desktop",
+                    args: { steps: answer },
+                  },
+                ],
+              },
+            }),
+          );
+        } else if (m.toolResponse)
+          setImmediate(() =>
+            ws.message({
+              serverContent: {
+                outputTranscription: { text: "Done." },
+                turnComplete: true,
+              },
+            }),
+          );
+      };
+    };
+    const written = async () => {
+      await driver.press("primary+a");
+      await driver.press("primary+c");
+      await delay(250);
+      return (await clipboard.readText()).trim();
+    };
+    const type = async (text, want, { steps, online } = {}) => {
+      const from = state.log.length;
+      asked = undefined;
+      answer = steps;
+      const at = Date.now();
+      await session.typed(text);
+      for (let i = 0; i < 400 && !session.resting(); i++) await delay(50);
+      const ms = Date.now() - at;
+      await delay(300);
+      const ok = await want();
+      if (!ok && !online) failed++;
+      say(
+        `${ok ? "ok  " : online ? "miss" : "FAIL"} typed "${text}" -> ${JSON.stringify(state.ended.at(-1))} in ${ms} ms, in front: ${JSON.stringify(await title())}`,
+      );
+      if (!ok || online) say("     " + state.log.slice(from).join("\n     "));
+      if (!ok && process.env.NEON_CHECK_LOG) await shot(text);
+    };
+    const words = Array.from({ length: 30 }, (_, i) => "word" + i).join(" ");
+    const steps = [{ action: "type", text: words, effect: "none" }];
+    const searched = () => /through Windows search/.test(state.log.join());
+    await type(
+      "open notepad blank and type randomly 30 words",
+      async () =>
+        (await written()) === words &&
+        /inside Notepad.*Next: type randomly 30 words$/s.test(asked) &&
+        !searched(),
+      { steps },
+    );
+    await type(
+      "open notepad blank and type hello there",
+      async () => (await written()) === "hello there" && !asked,
+    );
+    await type(
+      "open notepad app and search savi ibs contact",
+      async () => /Next: search savi ibs contact$/.test(asked) && !searched(),
+      { steps: [{ action: "press", text: "primary+f", effect: "none" }] },
+    );
+    // Google ends a connection that has been open for a while.
+    socket.emit("close", 1008, Buffer.from("The session ended"));
+    await delay(100);
+    const calm = state.ended.at(-1)[1] !== "stopped" && !session.connected();
+    if (!calm) failed++;
+    say(`${calm ? "ok  " : "FAIL"} a connection that ends at rest is no error`);
+    await type("open qwxzptkv", async () => state.ended.at(-1)[1] !== "done", {
+      online: true,
+    });
   } catch (error) {
     failed++;
     say("FAIL " + (error.stack || error));

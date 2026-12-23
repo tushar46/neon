@@ -196,6 +196,7 @@ class Gemini {
   static plain = new Set();
   constructor(key, callbacks, Socket = WebSocket) {
     Object.assign(this, callbacks);
+    this.key = key;
     this.Socket = Socket;
     this.direct = this.provider === "gemini";
     if (!liveModels[this.provider]?.includes(this.model))
@@ -330,10 +331,26 @@ class Gemini {
           this.unhinted = true;
           return retryHandshake();
         }
+        const why = String(reason || "").replaceAll(this.key, "[hidden]");
+        this.note?.(
+          `Gemini closed the connection (${code})${why ? ": " + why.slice(0, 200) : ""}`,
+        );
+        const refused = [1007, 1008].includes(code);
+        // It worked until now, so the key is fine. Google ends a session that
+        // has been open for a while.
+        if (
+          this.ready &&
+          !/api.?key|quota|billing|permission|denied/i.test(why) &&
+          this.recover(refused)
+        )
+          return;
         fail(
-          code === 1008 || code === 1007
-            ? "Check your API key and access to " + this.model + "."
-            : "Gemini Live disconnected. Start again to reconnect.",
+          /quota|billing/i.test(why)
+            ? "Gemini Live rate limit reached. Try again shortly."
+            : (refused && !this.ready) ||
+                /api.?key|permission|denied/i.test(why)
+              ? "Check your API key and access to " + this.model + "."
+              : "Gemini Live disconnected. Start again to reconnect.",
         );
       });
       ws.on("message", (data) => {
@@ -464,6 +481,7 @@ class Gemini {
   async ask(text) {
     if (this.closed) return;
     const turn = this.begin();
+    turn.asked = text;
     turn.preparing = true;
     await this.connect();
     if (this.turn !== turn) return;
@@ -940,6 +958,34 @@ class Gemini {
         );
       this.renewIfIdle();
     }
+  }
+  // The connection ended by itself. Nothing is repeated that may have reached
+  // the desktop: only waiting and a request without any step go on.
+  recover(refused) {
+    const { turn } = this;
+    if (!turn && !this.streaming) {
+      this.close();
+      this.asleep?.();
+      return true;
+    }
+    if (turn && (turn.rounds || turn.pending || turn.desktop || turn.attempted))
+      return false;
+    if (performance.now() - (this.recovered ?? -Infinity) < 20000) return false;
+    this.recovered = performance.now();
+    if (refused) this.handle = null;
+    const asked = turn?.asked;
+    this.speaking = false;
+    this.disconnect();
+    if (turn && !asked) {
+      turn.controller.abort();
+      this.turn = null;
+      if (this.missed) this.missed();
+      else this.done("Didn’t catch that. Try again?");
+    }
+    (asked ? this.ask(asked) : this.connect()).catch((e) =>
+      this.fail(e.message),
+    );
+    return true;
   }
   renewIfIdle() {
     if (!this.renew || this.turn || this.speaking || this.closed) return;

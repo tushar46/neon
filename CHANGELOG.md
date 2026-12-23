@@ -2,6 +2,15 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.14.1](https://github.com/tushar46/neon/releases/tag/v1.14.1) — open an app and do something in it
+
+- "Open X and do Y": Y is done inside X. Only known apps count as a list of apps to open (app/task-plan.js), also without an "and" (`splitRequest` in app/commands.js).
+- Described texts ("30 random words", "a poem about rain") go to the AI instead of being typed as said (app/dictation.js).
+- "Blank Notepad" opens a new tab or window when Notepad comes back with older notes.
+- Windows search types only into the search box, and an app counts as opened only when a new window came to the front.
+- A Gemini connection that closes at rest is no error. A request without any step yet is asked again once. The activity log keeps the reason.
+- CI: scripts/check-voice.js also types requests on a real Windows desktop.
+
 ## [1.14.0](https://github.com/tushar46/neon/releases/tag/v1.14.0) — a new look that weighs nothing
 
 - New logo and a new dashboard with three places: Home, Activity and Settings. One line (app/line.js) shows listening, thinking, each step and the result.
