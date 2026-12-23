@@ -42,6 +42,7 @@ const {
   LocalCommands,
   declinedAction,
   correctedLaunch,
+  launchRequest,
   folders,
   programs,
   validate,
@@ -71,6 +72,28 @@ const { createBackgroundClicker } = require("./background-click");
 const backgroundClicks =
   process.platform === "win32" ? createBackgroundClicker() : null;
 const office = /^(?:excel|winword|powerpnt|onenote)\.exe$/i;
+// What the person last said in a voice session, to check that an app the AI
+// opens was really asked for (a wake word alone once opened Zoom).
+let lastHeard = { text: "", at: 0 };
+function heardApp(name) {
+  if (Date.now() - lastHeard.at > 45000) return true;
+  const heard = lastHeard.text.toLowerCase();
+  // Hindi in Devanagari names apps in its own script. Trust the model there.
+  if (/[\u0900-\u097f]/u.test(heard)) return true;
+  // "command prompt kholo" is cmd: the local parser knows the aliases.
+  try {
+    const spoken =
+      local(lastHeard.text, config.language) ||
+      launchRequest(lastHeard.text, config.language)?.step;
+    if (spoken?.action === "open" && spoken.text === name) return true;
+  } catch {}
+  const flat = heard.replace(/[^a-z0-9]/g, "");
+  return String(name)
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3)
+    .some((w) => flat.includes(w.slice(0, 4)));
+}
 // Where Neon's own pointer last was in background mode, for its glide.
 let neonPointer = null;
 const background = () => !!backgroundClicks && config?.backgroundMode === true;
@@ -2315,8 +2338,18 @@ async function keyboardTarget(signal, expected, check) {
   if (!target) throw new Changed(tr("Paused · The target changed. Ask again."));
   return target;
 }
+let loggedHeard = "";
 async function execute(steps, localOnly, resolveStep, expectedWindow) {
   disarm();
+  // Voice turns have no typed task line. Record what was heard once.
+  if (
+    !localOnly &&
+    Date.now() - lastHeard.at < 45000 &&
+    lastHeard.text !== loggedHeard
+  ) {
+    loggedHeard = lastHeard.text;
+    activity(`heard "${lastHeard.text.slice(0, 200)}" ai=${provider()}`);
+  }
   if (!localOnly) shortcuts.reset();
   const token = epoch;
   const { signal } = guard;
@@ -2961,6 +2994,12 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           ? tr(mac ? "Saved to Movies" : "Saved to Videos")
           : "Saved " + path.basename(file);
         continue;
+      }
+      if (a === "open" && !localOnly && !heardApp(s.text)) {
+        activity(
+          `blocked open ${s.text}: not in what was heard "${lastHeard.text.slice(0, 120)}"`,
+        );
+        return `Nothing was opened: the user did not name ${s.text}. They said "${lastHeard.text.slice(0, 120)}". Ask what they want instead of guessing.`;
       }
       if (a === "open") {
         // Already open: switch to it instead of opening a second copy. On a
@@ -3873,6 +3912,7 @@ function connect(voiceSession = false) {
     partial: (text) => ui("partial", latin(text)),
     heard: (text) => {
       if (!voice || reviewing()) return;
+      lastHeard = { text: String(text || ""), at: Date.now() };
       memoryInput = text;
       const words = latin(text).slice(-160);
       ui("heard", words);

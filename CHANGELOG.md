@@ -2,6 +2,12 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.12.4](https://github.com/tushar46/neon/releases/tag/v1.12.4) — no more surprise apps
+
+- Voice sessions only open apps named in what was heard.
+- Live prompt: wake word alone or unclear speech means ask, never act.
+- Activity log records what voice sessions heard.
+
 ## [1.12.3](https://github.com/tushar46/neon/releases/tag/v1.12.3) — typing that lands everywhere
 
 - Windows typing pastes the whole text through the clipboard and restores it; keyboard typing is the fallback.
