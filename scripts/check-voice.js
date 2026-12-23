@@ -8,6 +8,7 @@ const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const http = require("node:http");
 const { createRequire } = require("node:module");
+const os = require("node:os");
 const path = require("node:path");
 const readline = require("node:readline");
 const { setTimeout: delay } = require("node:timers/promises");
@@ -28,8 +29,9 @@ const { Desktop, tabTitle } = load("./desktop-state");
 const say = (line) => fs.writeSync(1, line + "\n");
 const started = Date.now();
 
-// A page with a button, a text box, a picture without a name, and something
-// that never stops moving, like a video or a live chart.
+// A page with a button, a text box, a picture without a name, something that
+// never stops moving, like a video or a live chart, and Gmail's Send button
+// after a very long list.
 const page = `<!doctype html><title>Neon check</title>
 <style>body{font:20px sans-serif;margin:0}button,input{font:inherit;padding:14px;margin:20px}
 #picture{position:fixed;left:30%;top:45%;width:40%;height:40%;background:#c33}</style>
@@ -38,7 +40,12 @@ const page = `<!doctype html><title>Neon check</title>
 <input aria-label="Full name" oninput="document.title='Name: '+this.value"
   onkeydown="if(event.key==='Enter')document.title='Sent: '+this.value">
 <div id="picture" aria-hidden="true" onclick="document.title='Picture clicked'"></div>
+<div id="list"></div>
+<button style="position:fixed;right:0;bottom:0" aria-label="Send &#x202a;(Ctrl-Enter)&#x202c;"
+  onclick="document.title='Mail sent'">Send</button>
 <script>
+for (let i = 0; i < 1500; i++)
+  list.insertAdjacentHTML("beforeend", "<a href='#'>Story " + i + "</a> <button>Like</button> ");
 const c = video.getContext("2d");
 let n = 0;
 (function draw() {
@@ -240,6 +247,7 @@ app.whenReady().then(async () => {
     visibility: quiet({ park: () => false }),
     frame: picture,
   };
+  const files = fs.mkdtempSync(path.join(os.tmpdir(), "neon-check-"));
   let failed = 0,
     server,
     session;
@@ -252,25 +260,36 @@ app.whenReady().then(async () => {
       .listen(0, "127.0.0.1");
     await new Promise((resolve) => server.once("listening", resolve));
     const local = `http://127.0.0.1:${server.address().port}/`;
-    spawn(
-      neon.chrome(),
-      [
-        "--start-maximized",
-        "--no-first-run",
-        "--no-default-browser-check",
-        local,
-      ],
-      { stdio: "ignore", detached: true },
-    ).unref();
+    const chrome = () =>
+      spawn(
+        neon.chrome(),
+        [
+          "--start-maximized",
+          "--no-first-run",
+          "--no-default-browser-check",
+          local,
+        ],
+        { stdio: "ignore", detached: true },
+      ).unref();
+    chrome();
+    // A build machine's own window can stay in front. A tap on Alt lets
+    // another window take its place.
     for (let i = 0; i < 60 && !/Neon check/.test(await title()); i++) {
       await delay(500);
       const mine = (await windows.fresh()).find((w) =>
         /Neon check/.test(w.title),
       );
-      if (mine) await windows.focus(mine);
+      if (!mine && i % 20 === 19) chrome();
+      if (mine) {
+        await driver.press("alt");
+        await windows.focus(mine);
+      }
     }
     if (!/Neon check/.test(await title()))
-      throw Error("Chrome didn't open the page: " + (await title()));
+      throw Error(
+        "Chrome didn't open the page: " +
+          (await windows.fresh()).map((w) => w.title).join(" | "),
+      );
     await delay(1500);
 
     session = boot(state);
@@ -287,32 +306,27 @@ app.whenReady().then(async () => {
     let calls = 0;
     // `steps` is what the AI sends for it. Without any it only talks.
     const speak = async (text, steps) => {
-      const before = state.ended.length;
       ws.message({ voiceActivity: { type: "ACTIVITY_START" } });
       for (const word of text.match(/\s*\S+/g)) {
         ws.message({ serverContent: { inputTranscription: { text: word } } });
         await delay(30);
       }
       ws.message({ voiceActivity: { type: "ACTIVITY_END" } });
-      if (steps)
+      const started = Date.now();
+      const until = async (done) => {
+        while (!done() && Date.now() - started < 9000) await delay(25);
+      };
+      if (steps) {
+        const id = "call" + ++calls;
         ws.message({
           toolCall: {
-            functionCalls: [
-              { id: "call" + ++calls, name: "desktop", args: { steps } },
-            ],
+            functionCalls: [{ id, name: "desktop", args: { steps } }],
           },
         });
-      else ws.message({ serverContent: { turnComplete: true } });
-      const started = Date.now();
-      while (state.ended.length === before && Date.now() - started < 9000) {
-        await delay(50);
-        // The AI is done once it heard how its step went.
-        if (steps && ws.sent.some((m) => answered(m, "call" + calls))) {
-          await delay(100);
-          ws.message({ serverContent: { turnComplete: true } });
-          steps = null;
-        }
+        await until(() => ws.sent.some((m) => answered(m, id)));
       }
+      ws.message({ serverContent: { turnComplete: true } });
+      await until(() => !bot.turn);
       return Date.now() - started;
     };
     const answered = (m, id) =>
@@ -354,6 +368,7 @@ app.whenReady().then(async () => {
         },
       ],
     });
+    await check("Click on send", /^Mail sent/);
     await check("Reload the page", /loaded again/);
     await check("Open new tab new one.", /^New Tab/i);
     await check("Close Chrome browser's tab.", /loaded again/);
@@ -391,6 +406,11 @@ app.whenReady().then(async () => {
       "Minimize it",
       async () => !/notepad/i.test((await front())?.app),
     );
+    fs.mkdirSync(path.join(files, "Photos"));
+    spawn("explorer.exe", [files], { stdio: "ignore" }).unref();
+    for (let i = 0; i < 40 && !/^neon-check-/.test(await title()); i++)
+      await delay(250);
+    await check("Double click on the Photos folder", /^Photos/);
   } catch (error) {
     failed++;
     say("FAIL " + (error.stack || error));
@@ -399,5 +419,6 @@ app.whenReady().then(async () => {
   session?.stopAds();
   session?.bot.close();
   server?.close();
+  fs.rmSync(files, { recursive: true, force: true });
   end(failed);
 });

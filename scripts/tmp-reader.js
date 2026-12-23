@@ -40,9 +40,9 @@ app.whenReady().then(async () => {
     }
     say("front " + (await windows.fresh())[0]?.title);
   };
-  openPage(local + "400");
-  await bring(/Neon check/);
-  await delay(1000);
+  openPage("https://en.wikipedia.org/wiki/India");
+  await bring(/India/);
+  await delay(2500);
   const reader = tabReader();
   const ask = async (name, request, only) => {
     const t = Date.now();
@@ -52,40 +52,16 @@ app.whenReady().then(async () => {
     return list;
   };
   await ask("cold", {});
-  await ask("warm", {});
-  for (const name of ["send", "subscribe", "like 399", "approve plan"])
-    await ask("400 rows, seek " + name, { name }, new RegExp(name, "i"));
-  openPage(local + "4000");
-  await delay(3500);
-  for (let i = 0; i < 3; i++) await ask("4000 rows, seek send", { name: "send" }, /send/i);
-  openPage("https://en.wikipedia.org/wiki/India");
-  await bring(/India/);
+  for (const name of ["talk", "read", "view source", "view history", "create account", "log in", "search", "donate", "main menu", "contents"])
+    await ask("Wikipedia, seek " + name, { name }, new RegExp(name, "i"));
+  const shot = cp.spawnSync("powershell.exe", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $m=New-Object System.IO.MemoryStream; $bmp.Save($m,[System.Drawing.Imaging.ImageFormat]::Jpeg); [Convert]::ToBase64String($m.ToArray())`], { encoding: "utf8", maxBuffer: 1e8 }).stdout.trim();
+  const small = require("electron").nativeImage.createFromDataURL("data:image/jpeg;base64," + shot).resize({ width: 900 }).toJPEG(45).toString("base64");
+  for (let i = 0; i < small.length; i += 4000) say('SHOT "wikipedia" ' + small.slice(i, i + 4000));
+  openPage("https://github.com/electron/electron");
+  await bring(/electron\/electron/);
   await delay(2500);
-  for (let i = 0; i < 2; i++) await ask("Wikipedia, seek talk", { name: "talk" }, /talk/i);
-  openPage("https://www.youtube.com/results?search_query=lofi+beats");
-  await bring(/YouTube/);
-  await delay(5000);
-  say("title " + (await windows.fresh())[0]?.title);
-  for (let i = 0; i < 2; i++) await ask("YouTube", { name: "search" });
-  // Files and the desktop.
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "neon-files-"));
-  fs.mkdirSync(path.join(folder, "Photos"));
-  fs.writeFileSync(path.join(folder, "report.txt"), "hello");
-  real("explorer.exe", [folder], { stdio: "ignore", detached: true }).unref();
-  await bring(/neon-files-/);
-  await delay(1500);
-  for (const name of ["photos", "report", "downloads"]) await ask("Explorer, seek " + name, { name }, new RegExp(name, "i"));
-  const [file] = await ask("Explorer again", { name: "photos" }, /photos/i);
-  if (file) {
-    const access = new Access(controlReader(reader), 4250);
-    const snap = await access.run("snapshot", { name: "photos" });
-    const item = controlMap(snap, { x: 0, y: 0, width: 5000, height: 5000 }).find((c) => c.name === "Photos");
-    say("matches " + JSON.stringify(item && (await access.run("matches", item.target))) + " " + JSON.stringify(item));
-  }
-  await driver.press("meta+d");
-  await delay(1500);
-  await ask("desktop, seek recycle bin", { name: "recycle bin" });
-  await ask("desktop, seek chrome", { name: "chrome" });
+  for (const name of ["issues", "code", "star", "pull requests", "sign in"])
+    await ask("GitHub, seek " + name, { name }, new RegExp(name, "i"));
   reader.stop();
   for (const image of ["chrome.exe"]) cp.spawnSync("taskkill", ["/F", "/T", "/IM", image], { stdio: "ignore" });
   app.exit(0);

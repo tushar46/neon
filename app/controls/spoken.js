@@ -57,8 +57,28 @@ function details(label, role) {
       full,
     );
   const type = suffix && (roleNames.get(suffix[2]) || suffix[2]);
-  return { name: suffix?.[1] || full, full, role: role || type };
+  // "The Photos folder" is called Photos. Those words say nothing sure about
+  // the kind of control: an icon can be a button.
+  const thing =
+    !suffix &&
+    /^(.+?) (?:wal[aei] |वाल[ेाी] )?(?:icon|folder|file|shortcut|option|आइकन|फ़ोल्डर|फोल्डर|फ़ाइल|फाइल)$/u.exec(
+      full,
+    );
+  return {
+    name: suffix?.[1] || thing?.[1] || full,
+    full,
+    role: role || type,
+    thing: !!thing,
+  };
 }
+// A file shows as "report" or "report.pdf", as the person set Windows up.
+const called = (control, name) => {
+  const actual = labelText(control.name);
+  return (
+    actual === name ||
+    (control.role === "item" && actual.replace(/\.[a-z0-9]{1,5}$/, "") === name)
+  );
+};
 // What to look for on the page: "save button" is a button called Save.
 const spokenName = (task) => details(cleanName(task.label), task.role).name;
 // A short follow-up ("the left one") refers to the entire set we offered.
@@ -119,14 +139,13 @@ function choose(items, position, choices) {
 function spokenControl(items, task, smart) {
   const text = cleanName(task.label);
   if (!text) return;
-  const { name, role, full } = details(text, task.role);
-  let exact = items.filter((c) => {
-    const actual = labelText(c.name);
-    return (
-      (actual === full && (!task.role || task.role === c.role)) ||
-      (role === c.role && (actual === name || actual === name + " " + role))
-    );
-  });
+  const { name, role, full, thing } = details(text, task.role);
+  let exact = items.filter(
+    (c) =>
+      (called(c, full) && (!task.role || task.role === c.role)) ||
+      (thing && called(c, name) && (!task.role || task.role === c.role)) ||
+      (role === c.role && (called(c, name) || called(c, name + " " + role))),
+  );
   // A search field and the Search button often share a name. So do a folder
   // and the button that opens it.
   for (const minor of ["field", "item"])

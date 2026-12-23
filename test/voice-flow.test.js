@@ -281,10 +281,7 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     "./controls/review": {
       ...load("./controls/review"),
       patchMatches: (a, b) => a === b,
-      approve: async ({ step }) => {
-        state.asked.push(step.target);
-        return true;
-      },
+      approve: async () => true,
     },
     "./visual-target": {
       ...visualTarget,
@@ -314,6 +311,7 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
       arm = () => {};
       watchEscape = () => {};
       guard.delay = async () => {};
+      guard.approve = async ({ step }) => !!state.asked.push(step.target);
       voice = true;
       return { bot: connect(true), spokenDesktop, stopAds };`,
     ["require", "process", "state", "options", "__dirname"],
@@ -663,6 +661,9 @@ test("hands-free, words read from the screen are clicked without a question", as
   await pc.say("Click on approve plan", "");
   assert.deepEqual(pc.clicks, [[300, 400, "left"]]);
   assert.deepEqual(pc.asked, []);
+  // Nothing visible happened, so the person says it again. It is done again.
+  await pc.say("Click on approve plan", "");
+  assert.equal(pc.clicks.length, 2);
   // Paying and erasing ask in every mode.
   await pc.say("Click on delete account", "");
   assert.deepEqual(pc.asked, ["delete account"]);

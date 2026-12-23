@@ -2206,6 +2206,8 @@ async function performSingle(task) {
     // still require validated coordinates.
     if (hover) step.action = "move";
     acted = true;
+    // Someone who asks for the same click again saw what the first one did.
+    guard.retry = null;
     try {
       const expected = guard.activeWindow();
       let satisfied = false;
@@ -2235,6 +2237,7 @@ async function performSingle(task) {
       return tr("Done");
     } catch (error) {
       if (stoppedByPerson(error)) throw error;
+      activity("not clicked: " + String(error?.message || error));
       if (
         error.code === "AMBIGUOUS_CONTROL" &&
         token === epoch &&

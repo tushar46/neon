@@ -98,10 +98,11 @@ async function identify(
     if (expected && expected !== guard.activeWindow())
       throw Error("The active window changed.");
   };
-  guard.sought =
+  const name =
     task.label && !task.media && task.ordinal == null
       ? spokenName(task)
       : undefined;
+  guard.sought = name;
   // Wait briefly for a just-opened menu or page to populate its controls.
   // Chrome starts listing a page's controls only after the first question.
   const pauses = [165, 420];
@@ -248,7 +249,7 @@ async function identify(
         // The button that says "Subscribe" is "Subscribe to Neon" by name.
         // Never override a different accessible control with a pixel guess.
         const [item] = under;
-        if (under.length > 1 || nameScore(item.name, step.target) < 2)
+        if (under.length > 1 || nameScore(item.name, name || step.target) < 2)
           throw Error("The text and control do not agree.");
         await guard.select(item);
         same();

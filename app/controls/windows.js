@@ -27,6 +27,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 
@@ -245,10 +246,16 @@ public sealed class ActiveWindow {
     if (row != null && !controls.Exists(other => other.id == row.id)) controls.Add(row);
   }
 
+  // "Send" for "Send (Ctrl-Enter)", "Save as" for "Save as...".
+  static string Plain(string name) {
+    return Regex.Replace(name, @"[\u200e\u200f\u202a-\u202c\u2066-\u2069]|\s+\(.*$|\u2026$|\.\.\.$", "").Trim();
+  }
+
   // A page can hold thousands of controls, and the walk stops after a few
   // hundred. Ask the app itself for the ones that carry the spoken name. Only
   // those are read, and only here can a file or a list row be one of them.
-  public void Seek(string name) {
+  // True when one is called exactly that, so nothing else has to be listed.
+  public bool Seek(string name) {
     var kinds = new List<Condition>();
     foreach (var type in new[] { ControlType.Button, ControlType.Hyperlink, ControlType.TabItem,
         ControlType.MenuItem, ControlType.CheckBox, ControlType.RadioButton, ControlType.Edit,
@@ -270,6 +277,7 @@ public sealed class ActiveWindow {
     found.Sort((a, b) => a.Cached.Name.Length.CompareTo(b.Cached.Name.Length));
     for (int i = 0; i < found.Count && i < 24; i++) Add(Read(found[i]));
     timer.Restart();
+    return controls.Exists(row => String.Equals(Plain(row.name), name, StringComparison.OrdinalIgnoreCase));
   }
 
   // Only the browser's own tab strip is eligible. Never descend into a
@@ -464,8 +472,7 @@ if ($request.tabs -or $request.lookup) {
           if ($request.window -cne $view.window) { throw 'changed' }
           $view.Probe($request.x, $request.y, $request.row -eq $true)
         } else {
-          if ($request.name) { $view.Seek($request.name) }
-          $view.Walk()
+          if (!$request.name -or !$view.Seek($request.name)) { $view.Walk() }
         }
         if (!$view.Active()) { throw 'changed' }
         $writer.WriteLine((ConvertTo-Json -InputObject $view -Depth 4 -Compress))

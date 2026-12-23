@@ -97,6 +97,31 @@ test("the name that was said is looked for on the whole page", async () => {
   assert.equal(app.guard.sought, "send");
   await assert.rejects(rig([]).resolve("send", { ordinal: 2, role: "button" }));
 });
+test("the Photos folder, the Chrome icon and the report file go by their names", () => {
+  const items = map(
+    button("Photos", 80, 180, "photos", "item"),
+    button("Google Chrome", 80, 280, "chrome", "item"),
+    button("report.pdf", 80, 380, "report", "item"),
+    button("Settings", 80, 480, "settings"),
+    button("New folder", 80, 580, "new"),
+  );
+  for (const [said, id] of [
+    ["photos folder", "photos"],
+    ["photos", "photos"],
+    ["google chrome icon", "chrome"],
+    ["report file", "report"],
+    ["report", "report"],
+    ["report.pdf", "report"],
+    ["settings icon", "settings"],
+    ["new folder", "new"],
+  ])
+    assert.equal(
+      spokenControl(items, { label: said })?.target.control.id,
+      id,
+      said,
+    );
+  assert.equal(spokenControl(items, { label: "photos button" }), undefined);
+});
 test("a file or a folder gives way to a button with its name", () => {
   const folder = button("Downloads", 80, 180, "a", "item");
   const link = button("Downloads", 80, 480, "b", "link");
