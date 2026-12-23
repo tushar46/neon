@@ -104,6 +104,8 @@ test("the Photos folder, the Chrome icon and the report file go by their names",
     button("report.pdf", 80, 380, "report", "item"),
     button("Settings", 80, 480, "settings"),
     button("New folder", 80, 580, "new"),
+    button("Issues (1,635)", 80, 680, "issues", "link"),
+    button("Issues (1,635)", 80, 680, "row", "item"),
   );
   for (const [said, id] of [
     ["photos folder", "photos"],
@@ -114,6 +116,8 @@ test("the Photos folder, the Chrome icon and the report file go by their names",
     ["report.pdf", "report"],
     ["settings icon", "settings"],
     ["new folder", "new"],
+    ["issues", "issues"],
+    ["issues tab", undefined],
   ])
     assert.equal(
       spokenControl(items, { label: said })?.target.control.id,

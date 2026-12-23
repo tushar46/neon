@@ -323,7 +323,7 @@ const {
   reviewing,
   reviewCount,
 } = require("./controls/review");
-const { paste } = require("./paste");
+const { paste, settle: settleClipboard } = require("./paste");
 const { portalDisplay, portalSource } = require("./gnome");
 const { Login, LOGIN_FLAG } = require("./login");
 const {
@@ -3768,6 +3768,11 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         }
       }
       if (a === "press") {
+        // Copy and paste keys work with what the person copied.
+        if (
+          /^(?:primary|ctrl|shift)\+(?:shift\+)?(?:[cvx]|insert)$/i.test(s.text)
+        )
+          await settleClipboard();
         await checkKeys();
         // Otherwise our global stop shortcut intercepts Escape before it
         // reaches the active app (e.g. leaving a text box in Excalidraw).
@@ -3823,6 +3828,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
               places: [clipboard],
               ClipboardItem,
               signal,
+              hold: 3000,
               beforeSend: async () => {
                 await delay(40);
                 await checkKeys();

@@ -124,6 +124,9 @@ function labelText(s) {
     .replace(/(?:…|\.{3})$/u, "")
     .trim();
 }
+// "Issues (635)" and "Inbox (3)" are Issues and Inbox to a person.
+const uncounted = (name) =>
+  labelText(name).replace(/\s+\(\d[\d.,]*\s?[kmb]?\+?\)$/, "");
 function findLabel(items, { label, button }) {
   const query = labelText(label);
   const shortName = button && labelText(button);
@@ -134,12 +137,16 @@ function findLabel(items, { label, button }) {
       return (
         role === "button" && (fullName === shortName || fullName === query)
       );
-    return fullName === query || fullName + " " + role === query;
+    return (
+      fullName === query ||
+      uncounted(name) === query ||
+      fullName + " " + role === query
+    );
   });
   if (matches.length === 1) return matches[0];
-  // Text fields joined the map later. A named button keeps winning over a
-  // field with the same name, as it did before fields were listed.
-  const controls = matches.filter((c) => c.role !== "field");
+  // Text fields and list rows joined the map later. A named button keeps
+  // winning over one with the same name, as it did before they were listed.
+  const controls = matches.filter((c) => !["field", "item"].includes(c.role));
   return controls.length === 1 ? controls[0] : null;
 }
 
@@ -239,6 +246,7 @@ module.exports = {
   hit,
   pointTarget,
   labelText,
+  uncounted,
   findLabel,
   cleanName,
   aim,

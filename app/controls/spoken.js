@@ -1,7 +1,7 @@
 // These decisions are made exclusively from the user's named local request
 // and the foreground accessibility map. Never change a model's coordinates
 // or an OCR-only match using an approximate spelling.
-const { cleanName, labelText } = require("./map");
+const { cleanName, labelText, uncounted } = require("./map");
 const { named } = require("./cost");
 
 // Limit corrections to common navigation controls. A generic edit distance
@@ -76,6 +76,7 @@ const called = (control, name) => {
   const actual = labelText(control.name);
   return (
     actual === name ||
+    uncounted(control.name) === name ||
     (control.role === "item" && actual.replace(/\.[a-z0-9]{1,5}$/, "") === name)
   );
 };

@@ -212,6 +212,7 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     "./native": driver,
     "./updates": { Updates: class {} },
     "./paste": {
+      settle: async () => {},
       paste: async (text, { beforeSend, send }) => {
         await beforeSend?.();
         clipboard = text;
