@@ -468,6 +468,10 @@ test("submission needs new evidence in the original window", () => {
     proves(goal, map({ ...send, name: "Message sent", id: "ack" })),
     true,
   );
+  assert.equal(
+    proves(goal, map({ ...send, name: "View message", id: "gmail" })),
+    true,
+  );
   const stale = expectation(
     { action: "press", effect: "send" },
     null,

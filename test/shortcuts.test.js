@@ -477,11 +477,19 @@ test("open accepts listed programs in any case and common aliases", () => {
   }
 });
 
-test("open still rejects web addresses and anything unlisted", () => {
+test("open still rejects pages, other schemes and anything unlisted", () => {
+  const site = (text) => validate([{ action: "open", text }]);
+  // On Windows a website can be named. A page, a query or a port cannot.
+  for (const text of ["YouTube", "youtube.com", "https://www.youtube.com/"])
+    if (process.platform === "win32") assert.ok(site(text), text);
+    else assert.throws(() => site(text), /Unsupported app/, text);
   for (const text of [
-    "YouTube",
-    "youtube.com",
-    "https://www.youtube.com/",
+    "https://www.youtube.com/watch?v=x",
+    "youtube.com/watch?v=x",
+    "http://youtube.com",
+    "https://evil.example/?q=secret",
+    "evil.com:8080",
+    "user@evil.com",
     "chrome.exe",
     "/tmp",
     "__proto__",

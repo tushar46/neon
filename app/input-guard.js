@@ -116,8 +116,9 @@ function filterIdleKeyState(read, idleMs, lastEvent) {
 function* windowsKeys(held) {
   for (let vk = 8; vk < 223; vk++) {
     // Some media devices leave VK_MEDIA_PLAY_PAUSE latched even at rest.
-    // It cannot type into the target. Still check every other keyboard key.
-    if (vk === 0xb3) continue;
+    // Volume and media keys cannot type into the target, so turning the sound
+    // down is no takeover. Still check every other keyboard key.
+    if (vk >= 0xad && vk <= 0xb3) continue;
     // VK_GAMEPAD_A through VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT are controller
     // states. A separately mapped keyboard key still counts as typing.
     if (vk >= 0xc3 && vk <= 0xda) continue;
@@ -126,6 +127,24 @@ function* windowsKeys(held) {
 }
 function windowsTyping(held) {
   return !windowsKeys(held).next().done;
+}
+// For the activity log: which kind of key paused Neon, never which letter.
+function windowsKeyKind(held) {
+  const { value } = windowsKeys(held).next();
+  if (value === undefined) return "";
+  return (
+    {
+      9: "Tab",
+      13: "Enter",
+      16: "Shift",
+      17: "Ctrl",
+      18: "Alt",
+      27: "Escape",
+      32: "Space",
+      91: "the Windows key",
+      92: "the Windows key",
+    }[value] || (value >= 112 && value <= 135 ? "a function key" : "a key")
+  );
 }
 
 // Windows can briefly report no foreground window during handover. Wait for
@@ -215,6 +234,7 @@ module.exports = {
   watchSettling,
   alignWindowsPointer,
   windowsTyping,
+  windowsKeyKind,
   waitForWindow,
   typeWindowsText,
   waitForApprovalRelease,

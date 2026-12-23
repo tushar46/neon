@@ -16,9 +16,10 @@ const titled = {
   teams: /teams/i,
 };
 const hosts = new Set(["applicationframehost.exe", "explorer.exe"]);
-// Sites Neon opens, by the words their tab titles end with.
+// Sites Neon opens, by the words their tab titles end with. YouTube puts the
+// number of notifications first: "(3) YouTube".
 const sites = {
-  "www.youtube.com": / - youtube$|^youtube$/i,
+  "www.youtube.com": / - youtube$|^(?:\(\d+\+?\) )?youtube$/i,
   "www.google.com": / - google search$|^google$/i,
 };
 
@@ -57,8 +58,10 @@ function findSite(list, url, platform = process.platform) {
     null
   );
 }
-// Chrome titles a window "<tab title> - Google Chrome".
-const tabTitle = (w) => w.title.replace(/ [-–—] Google Chrome$/i, "").trim();
+// Chrome titles a window "<tab title> - Google Chrome", in some setups with
+// the name of the profile behind it.
+const tabTitle = (w) =>
+  w.title.replace(/ [-–—] Google Chrome(?: [-–—] [^-–—]{1,60})?$/i, "").trim();
 // A window by words of its title or app name, for the focus action.
 function findWindow(list, words) {
   const want = String(words || "")

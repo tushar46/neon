@@ -32,10 +32,20 @@ function tabCommand(input) {
     .replace(/टैब/gu, "tab")
     .replace(/^(?:ab |अब |bhai )/u, "");
   if (!/\btabs?\b/.test(text)) return;
+  // "Close Chrome browser's tab" is the Chrome tab.
+  text = text.replace(
+    /\b((?:google )?(?:chrome|edge|brave|firefox|safari)|क्रोम)(?: browser)?(?:['’]?s)?(?= .*\btabs?\b)/u,
+    "$1",
+  );
+  // "Close this Chrome tab".
+  text = text.replace(
+    /^close (?:this|the current|current|my) (?:google )?(chrome|edge|brave|firefox|safari|browser) tab$/u,
+    "close $1 tab",
+  );
   // "close the tab in Chrome": the browser goes in front, as in "close
   // the Chrome tab".
   const inBrowser =
-    /^(close (?:the |this |my )?(?:current |open )?tabs?) (?:in|on|of) (?:google )?(chrome|edge|brave|safari|firefox|(?:the )?browser)$/u.exec(
+    /^(close (?:the |this |my )?(?:current |open )?tabs?) (?:in|on|of|from) (?:the |my )?(?:google )?(chrome|edge|brave|safari|firefox|(?:the )?browser)(?: browser)?$/u.exec(
       text,
     );
   if (inBrowser)
@@ -271,7 +281,9 @@ async function openTab({ reader, check, move, click, opened, delay = wait }) {
     return view;
   };
   let before;
-  for (let attempt = 0; attempt < 5; attempt++) {
+  // A tab strip without a + stays that way. No strip at all may be a window
+  // that is still being drawn.
+  for (let attempt = 0, bare = 0; attempt < 5 && bare < 2; attempt++) {
     const view = await read("new-tab");
     if (
       view?.tabs?.length &&
@@ -281,6 +293,7 @@ async function openTab({ reader, check, move, click, opened, delay = wait }) {
       before = view;
       break;
     }
+    if (view?.tabs?.length) bare++;
     await delay(100);
   }
   if (!before)
@@ -328,6 +341,41 @@ async function openTab({ reader, check, move, click, opened, delay = wait }) {
     );
   }
   throw Error("The New tab button kept moving. No click sent.");
+}
+
+// Windows: the keys every browser keeps for itself. No page can take them
+// over, they need no mouse, and they work while the tab strip is hidden. The
+// window title shows what came of it. Each key is pressed once.
+const blankTab = /^(?:new tab|नया टैब|start page|about:blank)\b/iu;
+async function openTabByKey({ check, press, title, delay = wait }) {
+  await check();
+  const before = await title();
+  await check();
+  await press();
+  for (let retry = 0; retry < 16; retry++) {
+    await delay(retry === 0 ? 60 : 90);
+    await check();
+    // Next to another empty tab the title stays as it was.
+    if (blankTab.test(before) || (await title()) !== before)
+      return "New tab opened";
+  }
+  throw Error(
+    "I pressed Ctrl+T once but couldn't verify a new tab. Check the browser.",
+  );
+}
+async function closeTabByKey({ check, press, title, gone, delay = wait }) {
+  await check();
+  const before = await title();
+  await check();
+  await press();
+  for (let retry = 0; retry < 12; retry++) {
+    await delay(retry === 0 ? 60 : 90);
+    // The last tab takes its window along.
+    if (gone?.() || blankTab.test(before) || (await title()) !== before)
+      return "Closed 1 tab";
+  }
+  // The next tab can have the same title. Or the page asks before it closes.
+  return "Pressed Ctrl+W. If the tab is still open, the page asks something first.";
 }
 
 // Use only the newly selected tab. Never type into a page field or retry
@@ -411,6 +459,9 @@ async function moveTabPointer(from, to, check, move) {
 module.exports = {
   navigateTab,
   openTab,
+  openTabByKey,
+  closeTabByKey,
+  blankTab,
   browserName,
   tabCommand,
   validateTab,

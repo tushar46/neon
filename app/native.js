@@ -3,6 +3,7 @@ const ffi = require("koffi");
 const {
   filterIdleKeyState,
   windowsTyping,
+  windowsKeyKind,
   waitForApprovalRelease,
   waitForEnterRelease,
 } = require("./input-guard");
@@ -230,6 +231,7 @@ function windows() {
     isWindow: lib.func("int IsWindow(void *)"),
     focus,
     typing: () => windowsTyping(held),
+    typingWith: () => windowsKeyKind(held),
     pressing: () => [1, 2, 4, 5, 6].some((button) => held(button) < 0),
     spaceKey: windowsSpaceKey(held),
     enterHeld: () => held(13) < 0,

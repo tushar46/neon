@@ -110,6 +110,7 @@ class Guard {
     reviewMode = () => "all",
     front = () => null,
     activeWindow = () => null,
+    windowOf = () => undefined,
   }) {
     Object.assign(this, {
       access,
@@ -122,6 +123,7 @@ class Guard {
       reviewMode,
       front,
       activeWindow,
+      windowOf,
     });
     this.reset();
   }
@@ -149,6 +151,9 @@ class Guard {
     // A numbered selection spans two commands and needs the original AX references.
     if (!keepAccess) this.access.close();
     this.observation = this.retry = this.cached = this.attempt = null;
+    // A page can hold more controls than one read lists. The one that was asked
+    // for by name is looked for everywhere, until the next request.
+    this.sought = undefined;
     this.unverified = false;
     this.unverifiedClick = false;
     // Words typed for one request must never appear in a question about another.
@@ -196,7 +201,7 @@ class Guard {
   map() {
     const bounds = this.bounds();
     const snapshot = bounds
-      ? this.access.run("snapshot")
+      ? this.access.run("snapshot", { name: this.sought })
       : Promise.resolve(null);
     this.looked = snapshot.then(
       (s) => s?.window || "",
@@ -261,7 +266,9 @@ class Guard {
     }
     const current = (this.observation = {
       frame,
-      window: this.activeWindow(),
+      // The window in front when the picture was taken, not the one that
+      // may have come up since.
+      window: this.windowOf(frame) ?? this.activeWindow(),
       map: this.map(),
     });
     if (!share) return "";
@@ -292,7 +299,14 @@ class Guard {
       }
       if (observation?.window && this.activeWindow() !== observation.window)
         stale();
-      const item = findLabel(items, { label: step.target });
+      let item = findLabel(items, { label: step.target });
+      if (!item && this.sought !== step.target) {
+        this.sought = step.target;
+        item = findLabel(await this.map(), { label: step.target });
+        signal.throwIfAborted();
+        if (observation?.window && this.activeWindow() !== observation.window)
+          stale();
+      }
       if (!item)
         throw new Changed(
           "No unique control with that name. Check the screen.",
@@ -360,7 +374,19 @@ class Guard {
       await check();
       if (items.length || (await this.looked)) break;
     }
-    const item = findLabel(items, { label });
+    // The very same control, wherever it moved to. A search box and its button
+    // share a name, and always did. A new twin on the page is still ambiguous.
+    const twins = (list) => list.filter((c) => c.name === old?.name);
+    const kept =
+      sameName && twins(items).length === twins(previous).length
+        ? twins(items).filter(
+            (c) =>
+              c.target.window === window &&
+              c.target.control.id === old.target.control.id &&
+              c.role === old.role,
+          )
+        : [];
+    const item = kept.length === 1 ? kept[0] : findLabel(items, { label });
     if (
       !item ||
       item.target.window !== window ||
@@ -425,17 +451,30 @@ class Guard {
     const review = needsReview(step, item);
     if (!click && !review) return {};
     await check();
+    // A saved sequence can outlive the connection for which someone
+    // reduced model prompts. Always review its sensitive steps.
+    const app = review ? this.front() : null;
+    const kind = review ? cost(step, { item, app }) : null;
+    const ask = review && (requireReview || this.asks(step, item, kind));
+    // Keys go to a window, not to a point on the screen. A song playing, a
+    // live chart or search suggestions change the picture all the time, so
+    // it says nothing about them. When nobody has to approve that picture,
+    // the window the model looked at only has to be in front still.
+    // Without any picture, the person said the words for what they see now.
+    if (
+      !ask &&
+      ["type", "press"].includes(step.action) &&
+      (!observation ||
+        (observation.window && this.activeWindow() === observation.window))
+    )
+      return { reviewed: false };
     const frame = observation?.frame ?? (await this.read());
     signal.throwIfAborted();
     if (!frame) stale();
     if (!observation && !this.observation)
       this.observation = { frame, map: null, window: this.activeWindow() };
-    // A saved sequence can outlive the connection for which someone
-    // reduced model prompts. Always review its sensitive steps.
-    const app = review ? this.front() : null;
-    const kind = review ? cost(step, { item, app }) : null;
     let reviewed = false;
-    if (review && (requireReview || this.asks(step, item, kind))) {
+    if (ask) {
       reviewed = true;
       const typed = this.typed;
       const words = await this.written(app, item);

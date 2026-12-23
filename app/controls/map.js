@@ -9,17 +9,22 @@ const roles = new Set([
   "menuitem",
   "switch",
   "field",
+  "item",
 ]);
-const cleanName = (name) =>
-  typeof name === "string" &&
-  name.length <= 96 &&
-  !/[\p{Cc}\p{Cf}]/u.test(name) &&
-  !/\b(?:sk-|gh[pousr]_|xox[baprs]-|bearer\b|otp\b)/iu.test(name) &&
-  !/(?:@|:\/\/|www\.|\b(?:password|passcode|secret|token|api[ _-]?key|verification code)\b|[\w-]{26}|(?:\d[ -]?){6})/iu.test(
-    name,
-  )
+// Gmail wraps the shortcut in "Send (Ctrl-Enter)" in direction marks. They show
+// nothing. The two that can reverse a text are still refused.
+const marks = /[\u200e\u200f\u202a-\u202c\u2066-\u2069]/g;
+const cleanName = (text) => {
+  const name = typeof text === "string" ? text.replace(marks, "") : "";
+  return name.length <= 96 &&
+    !/[\p{Cc}\p{Cf}]/u.test(name) &&
+    !/\b(?:sk-|gh[pousr]_|xox[baprs]-|bearer\b|otp\b)/iu.test(name) &&
+    !/(?:@|:\/\/|www\.|\b(?:password|passcode|secret|token|api[ _-]?key|verification code)\b|[\w-]{26}|(?:\d[ -]?){6})/iu.test(
+      name,
+    )
     ? name.trim().replace(/\s+/gu, " ")
     : "";
+};
 
 function controlMap(snapshot, bounds) {
   const items = [];
@@ -113,12 +118,15 @@ function labelText(s) {
     .toLowerCase()
     .trim()
     .replace(
-      /\s+\((?:(?:ctrl|alt|cmd|command|shift)\s*\+\s*)+[a-z0-9+ ]+\)$/i,
+      /\s+\((?:(?:ctrl|alt|cmd|command|shift)\s*[+-]\s*)+[a-z0-9+ -]+\)$/i,
       "",
     )
     .replace(/(?:…|\.{3})$/u, "")
     .trim();
 }
+// "Issues (635)" and "Inbox (3)" are Issues and Inbox to a person.
+const uncounted = (name) =>
+  labelText(name).replace(/\s+\(\d[\d.,]*\s?[kmb]?\+?\)$/, "");
 function findLabel(items, { label, button }) {
   const query = labelText(label);
   const shortName = button && labelText(button);
@@ -129,12 +137,16 @@ function findLabel(items, { label, button }) {
       return (
         role === "button" && (fullName === shortName || fullName === query)
       );
-    return fullName === query || fullName + " " + role === query;
+    return (
+      fullName === query ||
+      uncounted(name) === query ||
+      fullName + " " + role === query
+    );
   });
   if (matches.length === 1) return matches[0];
-  // Text fields joined the map later. A named button keeps winning over a
-  // field with the same name, as it did before fields were listed.
-  const controls = matches.filter((c) => c.role !== "field");
+  // Text fields and list rows joined the map later. A named button keeps
+  // winning over one with the same name, as it did before they were listed.
+  const controls = matches.filter((c) => !["field", "item"].includes(c.role));
   return controls.length === 1 ? controls[0] : null;
 }
 
@@ -234,6 +246,7 @@ module.exports = {
   hit,
   pointTarget,
   labelText,
+  uncounted,
   findLabel,
   cleanName,
   aim,

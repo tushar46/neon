@@ -4,8 +4,9 @@ const { cleanName } = require("./map");
 
 // Windows PowerShell ships with the .NET Framework UI Automation client. Keep
 // it out of Electron's UI thread: a single provider call can block indefinitely.
-// This entire command is constant. Only a PID, window token, point and (after
-// verifying the response) a fixed acknowledgement ever travel over stdin.
+// This entire command is constant. Only a PID, window token, point, the name
+// someone asked for and (after verifying the response) a fixed acknowledgement
+// ever travel over stdin.
 const script = String.raw`
 $ErrorActionPreference = 'Stop'
 $writer = [IO.StreamWriter]::new([Console]::OpenStandardOutput(), [Text.UTF8Encoding]::new($false))
@@ -26,6 +27,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 
@@ -129,6 +131,21 @@ public sealed class ActiveWindow {
     return null;
   }
 
+  // A desktop icon, a file, a folder. Web pages wrap ordinary links in list
+  // items too, so a row only counts when its name was asked for.
+  static bool Row(ControlType type) {
+    return type == ControlType.ListItem || type == ControlType.TreeItem;
+  }
+
+  // The row that holds this element. A file's name can be a field in its row.
+  AutomationElement RowOf(AutomationElement element) {
+    for (int i = 0; i < 6 && element != null; i++) {
+      if (Row(element.Current.ControlType)) return element;
+      element = walker.GetParent(element);
+    }
+    return null;
+  }
+
   AutomationElement Hit(int x, int y) {
     var hwnd = WindowFromPoint(new Pixel { x = x, y = y });
     if (hwnd == IntPtr.Zero || GetAncestor(hwnd, 2 /* GA_ROOT */) != handle) return null;
@@ -189,13 +206,15 @@ public sealed class ActiveWindow {
 
   ControlInfo Read(AutomationElement element) {
     var info = element.Cached;
-    string role = Role(info.ControlType);
+    bool row = Row(info.ControlType);
+    string role = row ? "item" : Role(info.ControlType);
     var box = info.BoundingRectangle;
     if (role == null || box.IsEmpty || box.Width < 1 || box.Height < 1) return null;
     int x = checked((int)Math.Floor(box.X + box.Width / 2));
     int y = checked((int)Math.Floor(box.Y + box.Height / 2));
     var hit = Hit(x, y);
-    if (hit == null || !Covers(hit, element)) return null;
+    if (row) hit = RowOf(hit);
+    if (hit == null || !(row ? Automation.Compare(hit, element) : Covers(hit, element))) return null;
     if (role == "button" && (bool)element.GetCurrentPropertyValue(AutomationElement.IsTogglePatternAvailableProperty))
       role = "switch";
     // Never cache Name across the tree or inspect text/value patterns.
@@ -222,6 +241,44 @@ public sealed class ActiveWindow {
   }
 
   public void Walk() { Visit(root, 0); }
+
+  void Add(ControlInfo row) {
+    if (row != null && !controls.Exists(other => other.id == row.id)) controls.Add(row);
+  }
+
+  // "Send" for "Send (Ctrl-Enter)", "Save as" for "Save as...".
+  static string Plain(string name) {
+    return Regex.Replace(name, @"[\u200e\u200f\u202a-\u202c\u2066-\u2069]|\s+\(.*$|\u2026$|\.\.\.$", "").Trim();
+  }
+
+  // A page can hold thousands of controls, and the walk stops after a few
+  // hundred. Ask the app itself for the ones that carry the spoken name. Only
+  // those are read, and only here can a file or a list row be one of them.
+  // True when one is called exactly that, so nothing else has to be listed.
+  public bool Seek(string name) {
+    var kinds = new List<Condition>();
+    foreach (var type in new[] { ControlType.Button, ControlType.Hyperlink, ControlType.TabItem,
+        ControlType.MenuItem, ControlType.CheckBox, ControlType.RadioButton, ControlType.Edit,
+        ControlType.ComboBox, ControlType.ListItem, ControlType.TreeItem })
+      kinds.Add(new PropertyCondition(AutomationElement.ControlTypeProperty, type));
+    var shown = new AndCondition(
+      new PropertyCondition(AutomationElement.IsOffscreenProperty, false),
+      new PropertyCondition(AutomationElement.IsEnabledProperty, true),
+      new OrCondition(kinds.ToArray()));
+    var names = cache.Clone();
+    names.Add(AutomationElement.NameProperty);
+    var found = new List<AutomationElement>();
+    using (names.Activate()) {
+      foreach (AutomationElement el in root.FindAll(TreeScope.Descendants, shown))
+        if (Allowed(el) && (el.Cached.Name ?? "").IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+          found.Add(el);
+    }
+    // The closest names first: "Send" before "Send feedback to Google".
+    found.Sort((a, b) => a.Cached.Name.Length.CompareTo(b.Cached.Name.Length));
+    for (int i = 0; i < found.Count && i < 24; i++) Add(Read(found[i]));
+    timer.Restart();
+    return controls.Exists(row => String.Equals(Plain(row.name), name, StringComparison.OrdinalIgnoreCase));
+  }
 
   // Only the browser's own tab strip is eligible. Never descend into a
   // document, where a page could expose an identical-looking tab control.
@@ -357,8 +414,7 @@ public sealed class ActiveWindow {
     while (node != null && !Done()) {
       remaining--;
       if (Allowed(node)) {
-        var row = Read(node);
-        if (row != null) controls.Add(row);
+        if (Role(node.Cached.ControlType) != null) Add(Read(node));
         if (!Field(node.Cached.ControlType)) Visit(node, depth + 1);
       }
       if (Done()) return;
@@ -366,10 +422,11 @@ public sealed class ActiveWindow {
     }
   }
 
-  public void Probe(int x, int y) {
+  public void Probe(int x, int y, bool rows) {
     var hit = Hit(x, y);
+    if (rows) hit = RowOf(hit);
     if (hit == null) return;
-    if (Role(hit.Current.ControlType) == null) {
+    if (!rows && Role(hit.Current.ControlType) == null) {
       hit = Under(hit, x, y);
       if (hit == null) return;
     }
@@ -406,16 +463,16 @@ public sealed class ActiveWindow {
 $line = [Console]::ReadLine()
 if ($null -eq $line) { exit 0 }
 $request = ConvertFrom-Json -InputObject $line
-$view = [ActiveWindow]::new($request.self)
 if ($request.tabs -or $request.lookup) {
   while ($null -ne $request) {
     try {
+      $view = [ActiveWindow]::new($request.self)
       if ($request.lookup) {
         if ($request.window) {
           if ($request.window -cne $view.window) { throw 'changed' }
-          $view.Probe($request.x, $request.y)
+          $view.Probe($request.x, $request.y, $request.row -eq $true)
         } else {
-          $view.Walk()
+          if (!$request.name -or !$view.Seek($request.name)) { $view.Walk() }
         }
         if (!$view.Active()) { throw 'changed' }
         $writer.WriteLine((ConvertTo-Json -InputObject $view -Depth 4 -Compress))
@@ -438,12 +495,12 @@ if ($request.tabs -or $request.lookup) {
     $line = [Console]::ReadLine()
     if ($null -eq $line) { exit 0 }
     $request = ConvertFrom-Json -InputObject $line
-    $view = [ActiveWindow]::new($request.self)
   }
 }
+$view = [ActiveWindow]::new($request.self)
 if ($request.window) {
   if ($request.window -cne $view.window) { exit 1 }
-  $view.Probe($request.x, $request.y)
+  $view.Probe($request.x, $request.y, $request.row -eq $true)
 } else {
   $view.Walk()
 }
@@ -463,6 +520,7 @@ const roles = new Set([
   "menuitem",
   "switch",
   "field",
+  "item",
 ]);
 const token = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -545,14 +603,16 @@ function openHelper(start) {
 
 function createAdapter(start = process.platform === "win32" && spawn, reader) {
   function run(method, options) {
-    const { window, control, signal, check, point } = options ?? {};
+    const { window, control, signal, check, point, name } = options ?? {};
     const reading = method === "snapshot",
       press = method === "press";
     const failure = reading ? null : false;
     if (!start || signal?.aborted) return Promise.resolve(failure);
     const request = { self: process.pid };
     let expected;
-    if (!reading) {
+    if (reading) {
+      if (cleanName(name)) request.name = cleanName(name);
+    } else {
       expected = item(control);
       if (!token(window) || !expected || (press && expected.role !== "button"))
         return Promise.resolve(false);
@@ -566,6 +626,7 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
         request.y = point.y;
       }
       request.press = press;
+      if (expected.role === "item") request.row = true;
     }
     if (reader && !press) {
       return reader
@@ -657,23 +718,63 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
   };
 }
 
+// PowerShell reads its input in the PC's old code page. A Hindi name has to
+// arrive as plain ASCII.
+const ascii = (request) =>
+  JSON.stringify(request).replace(
+    /[^\x00-\x7f]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+
+// Compiling the helper takes two seconds, and longer on a busy PC. A read that
+// is cancelled or takes too long only stops waiting: its late answer is thrown
+// away and the helper goes on. Starting over would cost the next read the same
+// wait, so on a slow PC no read would ever get an answer.
+const STARTING = 20000;
+const HUNG = 1500;
+const IDLE = 10 * 60000;
+
 // Start compilation on a partial utterance, without inspecting any window.
-// Keep the reader warm for consecutive tabs. It never issues input itself.
-function tabReader() {
-  let child, pending, timer;
-  function stop() {
-    clearTimeout(timer);
-    const running = child;
-    child = null;
+// Keep the reader warm for the next requests. It never issues input itself.
+function tabReader(open = () => openHelper(spawn)) {
+  let child, opened, warm, active, idle, hung;
+  let queue = [];
+
+  function settle(job, value) {
+    if (!job) return;
+    clearTimeout(job.timeout);
+    job.signal?.removeEventListener("abort", job.cancel);
+    job.resolve(value);
+  }
+  function close() {
+    clearTimeout(idle);
+    clearTimeout(hung);
+    const running = child,
+      job = active;
+    child = active = null;
     running?.kill();
-    pending?.(null);
+    settle(job, null);
+  }
+  function stop() {
+    const jobs = queue;
+    queue = [];
+    close();
+    for (const job of jobs) settle(job, null);
+  }
+  // Only what the helper was busy with is lost.
+  function restart() {
+    close();
+    if (queue.length) prepare();
+    pump();
   }
   function prepare() {
-    clearTimeout(timer);
+    clearTimeout(idle);
     if (!child) {
-      const running = (child = openHelper(spawn));
+      const running = (child = open());
+      opened = performance.now();
+      warm = false;
       const failed = () => {
-        if (running === child) stop();
+        if (running === child) restart();
       };
       running.on("error", failed).on("exit", failed);
       running.stdin.on("error", failed);
@@ -681,35 +782,65 @@ function tabReader() {
         .createInterface({ input: running.stdout })
         .on("line", (line) => {
           if (running !== child) return;
+          let value;
           try {
-            pending?.(JSON.parse(line));
+            value = JSON.parse(line);
           } catch {
-            failed();
+            return failed();
           }
+          clearTimeout(hung);
+          warm = true;
+          const job = active;
+          active = null;
+          settle(job, value);
+          pump();
         });
     }
-    timer = setTimeout(stop, 30000);
-    timer.unref();
+    idle = setTimeout(stop, IDLE);
+    idle.unref();
+  }
+  // One request at a time. Its answer is the next line.
+  function pump() {
+    if (active || !child) return;
+    active = queue.shift();
+    if (active) child.stdin.write(ascii(active.request) + "\n");
+  }
+  function giveUp(job) {
+    if (job.left) return;
+    job.left = true;
+    settle(job, null);
+    if (job !== active) {
+      queue = queue.filter((other) => other !== job);
+      return;
+    }
+    // A single provider call can block for good. Only that is worth a restart.
+    clearTimeout(hung);
+    hung = setTimeout(
+      restart,
+      warm ? HUNG : Math.max(HUNG, opened + STARTING - performance.now()),
+    );
+    hung.unref();
   }
   function query(request, signal, limit = 3500) {
-    if (signal?.aborted || pending) return Promise.resolve(null);
+    if (signal?.aborted) return Promise.resolve(null);
     prepare();
     return new Promise((resolve) => {
-      const timeout = setTimeout(stop, limit);
-      signal?.addEventListener("abort", stop, { once: true });
-      pending = (value) => {
-        clearTimeout(timeout);
-        signal?.removeEventListener("abort", stop);
-        pending = null;
-        resolve(value);
-      };
-      child.stdin.write(JSON.stringify(request) + "\n");
+      const job = { request, signal, resolve };
+      job.cancel = () => giveUp(job);
+      job.timeout = setTimeout(job.cancel, limit);
+      signal?.addEventListener("abort", job.cancel, { once: true });
+      queue.push(job);
+      pump();
     });
   }
   function read(probe, header = false) {
     return query({ self: process.pid, tabs: true, probe, header });
   }
-  return { prepare, read, query, stop };
+  // Nobody waits for an answer any more. The helper itself stays.
+  function cancel() {
+    for (const job of [active, ...queue]) if (job) giveUp(job);
+  }
+  return { prepare, read, query, cancel, stop };
 }
 // Reuse only the read-only process within a command. A new ActiveWindow
 // and hit test are required for every lookup. Invokes stay one-shot.

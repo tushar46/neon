@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { paste, MARK } = require("../app/paste");
+const { setTimeout: delay } = require("node:timers/promises");
+const { paste, settle, MARK } = require("../app/paste");
 
 const raw = (name) => `electron application/osclipboard;format="${name}"`;
 class ClipboardItem {
@@ -69,6 +70,56 @@ test("paste, then restore every format of both clipboards", async () => {
   assert.equal(seen[1]["text/plain"], "سلام");
   assert.deepEqual(await clipboard.contents(), files);
   assert.deepEqual(await selection.contents(), { "text/plain": "selected" });
+});
+
+test("a busy app that reads the clipboard late still gets the text", async (t) => {
+  const clipboard = place({ "text/plain": "the person's own copy" });
+  const type = (text, options) =>
+    paste(text, {
+      places: [clipboard],
+      ClipboardItem,
+      send: async () => {},
+      hold: 60,
+      ...options,
+    });
+  const text = async () => (await clipboard.contents())["text/plain"];
+  await type("https://www.youtube.com/");
+  assert.equal(await text(), "https://www.youtube.com/");
+  // A second text soon after. The person's copy is not forgotten.
+  await type("lofi beats");
+  assert.equal(await text(), "lofi beats");
+  await delay(120);
+  assert.equal(await text(), "the person's own copy");
+
+  // Cancelled before anything was sent: back at once.
+  await type("first");
+  const stop = new AbortController();
+  await assert.rejects(
+    type("second", {
+      signal: stop.signal,
+      beforeSend: async () => stop.abort(),
+    }),
+  );
+  assert.equal(await text(), "the person's own copy");
+  await type("third");
+  await assert.rejects(
+    type("fourth", {
+      signal: stop.signal,
+    }),
+  );
+  await delay(120);
+  assert.equal(await text(), "the person's own copy");
+
+  // What the person copies meanwhile stays.
+  await type("fifth");
+  clipboard.copy({ "text/plain": "copied just now" });
+  await delay(120);
+  assert.equal(await text(), "copied just now");
+
+  // Ctrl+V on its own pastes what the person copied.
+  await type("sixth", { hold: 5000 });
+  await settle();
+  assert.equal(await text(), "copied just now");
 });
 
 test("an empty clipboard is empty again afterwards", async () => {

@@ -73,7 +73,14 @@ function windowCommand(
       s,
     );
   if (en || hi) {
-    const name = windowTarget(en?.[2] || hi[1], platform, normalize);
+    const said = en?.[2] || hi[1];
+    // "Minimize it" is the window in front. "Close it" could mean a tab or a
+    // message, so that one is not guessed.
+    const it =
+      platform === "win32" &&
+      !/^(?:close|band|बंद)$/u.test(en?.[1] || hi[2]) &&
+      /^(?:it|this|isko|ise|isse|इसे|इसको)$/u.test(said);
+    const name = it ? "active" : windowTarget(said, platform, normalize);
     if (!name) return;
     const action =
       (en?.[1] || hi[2]).replace(/^(band|बंद)$/, "close").replace("ise", "ize") +

@@ -13,7 +13,10 @@ function matchLabel(words, target, width, height) {
       .trim();
   const full = clean(target).replace(/^(?:the )/, "");
   // "the copy link" may name a "Copy link" control or a "Copy" link.
-  const names = [full, full.replace(/ (?:button|tab|link)$/, "")];
+  const names = [
+    full,
+    full.replace(/ (?:button|tab|link|icon|folder|file)$/, ""),
+  ];
   if (names[1].length < 2 || /[^\x00-\x7f]/.test(target)) return null;
   const matches = [];
   let line = [];

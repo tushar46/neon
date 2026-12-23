@@ -25,21 +25,62 @@ function pcm(data) {
   return bytes.length && bytes.length % 2 === 0 ? [bytes] : [];
 }
 
-function google(key, model, preferences) {
+// Names Google's speech recognition should know. Without them "Neon" comes
+// back as "Leon", and "Zerodha" as whatever it sounds like.
+const names = [
+  "Neon",
+  "Hey Neon",
+  "YouTube",
+  "YouTube Music",
+  "Chrome",
+  "Edge",
+  "Google Forms",
+  "Google Sheets",
+  "Google Docs",
+  "Gmail",
+  "WhatsApp",
+  "Instagram",
+  "Telegram",
+  "LinkedIn",
+  "ChatGPT",
+  "Notepad",
+  "Excel",
+  "PowerPoint",
+  "VS Code",
+  "File Explorer",
+  "Spotify",
+  "Canva",
+  "Meta Ads Manager",
+  "TradingView",
+  "Zerodha",
+  "Groww",
+  "Nifty",
+  "Bank Nifty",
+  "Hinglish",
+];
+
+function google(key, model, preferences, languages = []) {
   return {
     url:
       "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" +
       encodeURIComponent(key),
     rate: 16000,
-    setup: (handle) => ({
+    // `plain` leaves out the speech hints, for a model that refuses them.
+    setup: (handle, plain = false) => ({
       setup: {
         model: "models/" + model,
         generationConfig: { responseModalities: ["AUDIO"] },
         systemInstruction: { parts: [{ text: prompt(preferences) }] },
-        inputAudioTranscription: {},
+        inputAudioTranscription: plain
+          ? {}
+          : {
+              ...(languages.length ? { languageCodes: languages } : {}),
+              customVocabulary: names,
+            },
         outputAudioTranscription: {},
         realtimeInputConfig: {
-          automaticActivityDetection: { silenceDurationMs: 550 },
+          // A shorter silence cuts people off in the middle of a sentence.
+          automaticActivityDetection: { silenceDurationMs: 700 },
         },
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
@@ -140,7 +181,7 @@ function router(key, model, preferences) {
         audio: {
           input: {
             format: { type: "audio/pcm", rate: 24000 },
-            turn_detection: { type: "server_vad", silence_duration_ms: 550 },
+            turn_detection: { type: "server_vad", silence_duration_ms: 700 },
           },
         },
       },

@@ -3,6 +3,29 @@ const { hit, labelText } = require("./controls/map");
 const { mediaName } = require("./controls/spoken");
 const { named } = require("./controls/cost");
 
+// Sending, paying, deleting or agreeing can't be taken back.
+const risky = (step) =>
+  ["send", "pay", "delete", "agree", "run"].includes(step.effect) ||
+  (step.action.includes("click") &&
+    /^(?:send|pay|delete|publish|submit|purchase|buy|transfer|confirm|upload)\b/i.test(
+      step.target || "",
+    ));
+// Asked for once, done once.
+const once = [
+  "attach_file",
+  "gmail_compose",
+  "close_tab",
+  "close_window",
+  "save_screenshot",
+  "minimize_all",
+  "record",
+];
+// Fine to do again after something else: the same number in the next cell, a
+// second new tab. Twice in a row is a mistake.
+const again = ["type", "new_tab", "play_song", "web_search"];
+const passive = ["wait", "label", "line", "box", "move"];
+
+// What this request already did, so nothing goes out twice by accident.
 // Per utterance only. Keep neither clipboard contents nor the user's text.
 class Attempts {
   constructor() {
@@ -10,7 +33,11 @@ class Attempts {
   }
   clear() {
     this.sent = new Set();
+    this.last = null;
+    // A send, payment or delete may have gone through. No more input.
     this.unknown = false;
+    // The last step was one of those.
+    this.grave = false;
   }
   claim(step) {
     if (this.unknown)
@@ -18,27 +45,11 @@ class Attempts {
         "The previous input is unconfirmed. Inspect the result without sending more input.",
       );
     const a = step.action;
-    if (
-      ![
-        "type",
-        "attach_file",
-        "gmail_compose",
-        "close_tab",
-        "close_window",
-        "save_screenshot",
-        "new_tab",
-        "minimize_all",
-        "record",
-      ].includes(a) &&
-      !(
-        a.includes("click") &&
-        /^(?:send|pay|delete|publish|submit|purchase|buy|transfer|confirm|upload)\b/i.test(
-          step.target || "",
-        )
-      ) &&
-      !["send", "pay", "delete", "agree", "run"].includes(step.effect)
-    )
+    this.grave = risky(step);
+    if (!this.grave && !once.includes(a) && !again.includes(a)) {
+      if (!passive.includes(a)) this.last = null;
       return false;
+    }
     const key = createHash("sha256")
       .update(
         JSON.stringify([
@@ -49,14 +60,23 @@ class Attempts {
         ]),
       )
       .digest("hex");
-    if (this.sent.has(key)) {
-      this.unknown = true;
+    if (
+      !this.grave && again.includes(a) ? this.last === key : this.sent.has(key)
+    ) {
+      this.unknown = this.grave;
       throw Error(
         "Duplicate action blocked. Check the first result before asking again.",
       );
     }
     this.sent.add(key);
+    this.last = key;
     return true;
+  }
+  // The claimed step stopped before anything was sent. It may run again.
+  release() {
+    this.sent.delete(this.last);
+    this.last = null;
+    this.grave = false;
   }
 }
 function semantic(label) {
@@ -229,7 +249,7 @@ function proves(goal, items) {
       same.some(
         (c) =>
           !goal.old.includes(c.target.control.id) &&
-          /^(?:message sent|email sent|view sent message|संदेश भेजा गया)[.!]?$/iu.test(
+          /^(?:message sent|email sent|view (?:sent )?message|संदेश भेजा गया)[.!]?$/iu.test(
             c.name,
           ),
       )
@@ -267,6 +287,8 @@ function proves(goal, items) {
   );
 }
 async function verifyGoal(goal, guard, oldWindow, signal) {
+  // Gmail answers with a small "View message" at the far end of its page.
+  if (goal.kind === "submission") guard.sought = "message";
   for (const ms of [0, 160, 340, 650]) {
     if (ms) await guard.delay(ms);
     signal.throwIfAborted();
@@ -308,6 +330,7 @@ class Progress {
 }
 module.exports = {
   Attempts,
+  risky,
   Progress,
   expectation,
   semantic,

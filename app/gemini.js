@@ -14,6 +14,8 @@ const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
 const { operations: windowOps, windowTarget } = require("./window-control");
 const { missedClick } = require("./controls/guard");
+const { alike, bare, sentences } = require("./spoken");
+const { results, searchFor } = require("./sites");
 
 const jpeg = "data:image/jpeg;base64,";
 const frameInterval = 1000;
@@ -53,12 +55,52 @@ function joinSpeech(previous, chunk) {
   return previous + chunk;
 }
 
+// Complete as heard, so they run the moment the person stops talking. A song
+// or a search waits for the AI, which spells names better.
+const instant = /^(?:volume|brightness|play|pause|next|previous|seek|skip_ad)$/;
 function quickVoiceRequest(task) {
   return (
-    ["scroll", "new_tab", "browser_control"].includes(task?.kind) ||
+    ["scroll", "new_tab", "browser_control", "step"].includes(task?.kind) ||
+    (task?.kind === "media" && instant.test(task.op)) ||
+    (task?.kind === "web" && !task.query) ||
     (task?.kind === "calculation" && !task.show) ||
     (task?.kind === "target" && task.gesture === "move")
   );
+}
+
+// The AI listens to the voice itself, so it knows "Ghost by Cheema Y" where
+// the transcript says "goes by chima why". Take its spelling of a song or a
+// search when it is clearly the same one, whichever way it wanted to do it.
+function spelled(task, calls) {
+  if (!task.query) return task;
+  for (const step of calls.flatMap((c) => c.args?.steps || [])) {
+    if (!["play_song", "web_search", "type"].includes(step?.action)) continue;
+    let text = typeof step.text === "string" ? step.text.trim() : "";
+    const url =
+      /^(?:https?:\/\/)?(?:www\.)?(?:youtube|google)\.com\/\S+$/i.test(text);
+    if (url)
+      try {
+        const { searchParams } = new URL(
+          text.replace(/^(?!https?:)/i, "https://"),
+        );
+        text = searchParams.get("search_query") || searchParams.get("q") || "";
+      } catch {
+        continue;
+      }
+    text = searchFor(text).query.replace(/\s+/g, " ").trim();
+    if (text && text.length <= 150 && alike(text, task.query))
+      return {
+        ...task,
+        query: text,
+        ...(task.kind === "web"
+          ? {
+              url: results(task.name, text),
+              title: task.title.replace(task.query, () => text),
+            }
+          : {}),
+      };
+  }
+  return task;
 }
 
 // Before the socket opens, a transport error says nothing about the API key.
@@ -150,6 +192,8 @@ class ScreenStream {
 }
 
 class Gemini {
+  // Models that refused the speech hints. They get a plain setup from then on.
+  static plain = new Set();
   constructor(key, callbacks, Socket = WebSocket) {
     Object.assign(this, callbacks);
     this.Socket = Socket;
@@ -170,6 +214,7 @@ class Gemini {
       key,
       this.model,
       this.preferences,
+      this.languages,
     );
     this.rate = this.wire.rate;
     this.seen = new Set();
@@ -198,7 +243,8 @@ class Gemini {
           this.disconnect();
         }
       };
-      const setup = () => this.send(this.wire.setup(this.handle));
+      const plain = this.unhinted || Gemini.plain.has(this.model);
+      const setup = () => this.send(this.wire.setup(this.handle, plain));
       this.finishConnect = resolve;
       this.timeout = setTimeout(
         () => fail("Gemini Live connection timed out."),
@@ -267,13 +313,29 @@ class Gemini {
             "Gemini Live refused the connection (" + res.statusCode + ").",
         );
       });
-      ws.on("close", (code) =>
+      ws.on("close", (code, reason) => {
+        if (!current()) return;
+        // One unknown field in the setup and Google refuses the connection.
+        // The speech hints are the only optional ones.
+        if (
+          this.direct &&
+          opened &&
+          !this.ready &&
+          !plain &&
+          [1007, 1008, 1011].includes(code) &&
+          !/api.?key|quota|billing|permission|denied/i.test(
+            String(reason || ""),
+          )
+        ) {
+          this.unhinted = true;
+          return retryHandshake();
+        }
         fail(
           code === 1008 || code === 1007
             ? "Check your API key and access to " + this.model + "."
             : "Gemini Live disconnected. Start again to reconnect.",
-        ),
-      );
+        );
+      });
       ws.on("message", (data) => {
         if (!current()) return;
         let event;
@@ -290,6 +352,7 @@ class Gemini {
         if (event.ready && !this.ready) {
           clearTimeout(this.timeout);
           this.ready = true;
+          if (this.unhinted) Gemini.plain.add(this.model);
           this.finishConnect = null;
           this.screen = new ScreenStream(
             this.frame,
@@ -363,6 +426,7 @@ class Gemini {
       controller: new AbortController(),
     });
     this.loud = 0;
+    this.turnStarted?.();
     this.arm();
     this.prepare?.();
     this.status("Thinking…");
@@ -424,7 +488,21 @@ class Gemini {
     if (this.streaming) raw = require("./browser-voice").liveBrowserSpeech(raw);
     raw = correctedLaunch(raw, this.language);
     turn.declined = declinedAction(raw);
-    turn.possibleLaunch = null;
+    if (turn.declined) {
+      // "Don't play this. Play Ghost.": the last sentence is the request, as
+      // long as it is one Neon knows. Anything else keeps the no.
+      const list = sentences(raw);
+      const last = list.at(-1);
+      if (
+        list.length > 1 &&
+        !declinedAction(last) &&
+        (this.desktopRequest?.(last) || local(last, this.language))
+      ) {
+        raw = last;
+        turn.declined = false;
+      }
+    }
+    turn.possibleLaunch = turn.known = null;
     turn.command =
       /^(?:(?:please|neon|bhai|ab)[, ]+)*(?:open|click|press|close|switch|move|minimi[sz]e|maximi[sz]e|scroll|type|save|select|attach|send|arrange|launch|double[ -]click|right[ -]click)\s|(?:^|\s)(?:kholo|khol do|karo|kar do|kar de|खोलो|खोल दो|करो|कर दो|कर दे)[.!?।]*$/iu.test(
         raw.trim(),
@@ -457,6 +535,15 @@ class Gemini {
         turn.command = true;
       }
     }
+    // What Neon would do by itself if the AI answers in words only. One word
+    // ("cut"), or a click at the pointer, may come from a video nearby.
+    if (
+      step &&
+      !turn.declined &&
+      /\s/.test(bare(text)) &&
+      !["click", "label", "wait"].includes(step.action)
+    )
+      turn.known = step;
     turn.launch =
       step?.action === "open"
         ? { step }
@@ -713,11 +800,15 @@ class Gemini {
       const batch = turn.deferred.concat(e.calls || []);
       delete turn.deferred;
       if (!turn.heard?.trim()) turn.declined = true;
+      turn.callOver = !!e.done;
       return this.execute(turn, [
         ...new Map(batch.map((c) => [c.id, c])).values(),
       ]);
     }
-    if (e.calls?.length) return this.execute(turn, e.calls);
+    if (e.calls?.length) {
+      turn.callOver = false;
+      return this.execute(turn, e.calls);
+    }
     // The explicit boundary and grace interval above are enough for a
     // complete local navigation instruction. No extra inference round.
     if (
@@ -736,6 +827,7 @@ class Gemini {
       // generating a follow-up. The router folds the calls into response.done.
       if (turn.toolTurn) {
         turn.toolTurn = false;
+        turn.callOver = true;
         return;
       }
       if (turn.pending) return;
@@ -750,6 +842,20 @@ class Gemini {
         turn.builtin?.action === "scroll"
       )
         turn.desktop = { kind: "scroll", dy: turn.builtin.dy };
+      // The same goes for "close all tabs" or "type hello there". The words
+      // are complete now, and the AI had its chance to do it better. When it
+      // asked something back, the person answers first.
+      if (
+        !turn.desktop &&
+        !turn.rounds &&
+        !turn.declined &&
+        !turn.afterLaunch &&
+        this.streaming &&
+        this.performDesktop &&
+        turn.known &&
+        !/[?？]/u.test(turn.reply)
+      )
+        turn.desktop = { kind: "step", step: turn.known };
       // Google sometimes sends just a verbal reply. A completed, recognized
       // local command can run without a model plan. Partial audio never can.
       if (
@@ -800,30 +906,35 @@ class Gemini {
       const reply =
         turn.declined && !turn.rounds
           ? "No action taken."
-          : !asking && turn.unconfirmed
-            ? turn.unconfirmed
-            : !asking &&
-                !turn.rounds &&
-                turn.command &&
-                !unfinished &&
-                !turn.declined
-              ? "No desktop action was sent. Please repeat the command."
-              : !asking && missingDesktop
-                ? "I didn't receive an action. Please repeat the command."
-                : !asking && missingWindow
-                  ? "The window didn't change. Which app should I use?"
-                  : !asking && missingLaunch
-                    ? "I couldn't open the app. What is its exact name?"
-                    : turn.remaining && !asking
-                      ? "The app step finished, but the rest is not verified. What should I work on inside the app?"
-                      : turn.reply.trim();
+          : turn.unfound && !turn.attempted && !turn.reply.trim()
+            ? turn.unfound
+            : !asking && turn.unconfirmed
+              ? turn.unconfirmed
+              : !asking &&
+                  !turn.rounds &&
+                  turn.command &&
+                  !unfinished &&
+                  !turn.declined
+                ? "No desktop action was sent. Please repeat the command."
+                : !asking && missingDesktop
+                  ? "I didn't receive an action. Please repeat the command."
+                  : !asking && missingWindow
+                    ? "The window didn't change. Which app should I use?"
+                    : !asking && missingLaunch
+                      ? "I couldn't open the app. What is its exact name?"
+                      : turn.remaining && !asking
+                        ? "The app step finished, but the rest is not verified. What should I work on inside the app?"
+                        : turn.reply.trim();
       if (this.streaming && !turn.rounds && !reply && !turn.audible) {
         if (this.missed) this.missed();
         else this.done("Didn’t catch that. Try again?");
       } else
         this.done(
           reply || (turn.audible && !turn.rounds ? "Voice reply" : "Done"),
-          turn.unconfirmed || turn.declined || (!turn.rounds && turn.command)
+          turn.unconfirmed ||
+            turn.declined ||
+            (turn.unfound && !turn.attempted) ||
+            (!turn.rounds && turn.command)
             ? "note"
             : undefined,
         );
@@ -868,19 +979,20 @@ class Gemini {
         until: performance.now() + 6000,
         phrase: turn.heard.trim(),
       };
+    turn.desktop = spelled(turn.desktop, calls);
     turn.pending = new Set(calls.map((c) => c.id));
-    turn.toolTurn = this.direct;
+    turn.toolTurn = this.direct && !turn.callOver;
     turn.rounds += Math.max(1, calls.length);
     for (const id of turn.pending) this.seen.add(id);
     this.deadline(turn);
     let output;
     let failed = false;
     try {
+      const inFront = (task) =>
+        ["target", "scroll", "browser_control"].includes(task?.kind) ||
+        (task?.kind === "step" && task.step.action !== "open");
       if (
-        (["target", "scroll", "browser_control"].includes(turn.desktop.kind) ||
-          ["target", "scroll", "browser_control"].includes(
-            turn.desktop.steps?.[0]?.kind,
-          )) &&
+        (inFront(turn.desktop) || inFront(turn.desktop.steps?.[0])) &&
         turn.foreground &&
         this.activeTarget?.("active") !== turn.foreground
       )
@@ -901,6 +1013,14 @@ class Gemini {
       output = error.message || "Could not complete that request.";
     }
     if (this.turn !== turn) return;
+    if (
+      this.streaming &&
+      !failed &&
+      turn.desktop.kind === "target" &&
+      turn.desktop.gesture !== "move" &&
+      /^I couldn't verify that control\b/.test(output)
+    )
+      return this.byEye(turn, calls, output);
     const recall =
       ["recall", "answer"].includes(turn.desktop.kind) ||
       (turn.desktop.kind === "studio" && turn.desktop.op !== "run");
@@ -944,6 +1064,42 @@ class Gemini {
           : "note",
     );
     this.renewIfIdle();
+  }
+  // Neon finds a control by its name or its text. An icon can have neither,
+  // and some pages list nothing. The AI sees the screen, so it clicks then.
+  async byEye(turn, calls, output) {
+    const { label } = turn.desktop;
+    turn.desktop = this.localReceipt = turn.pending = null;
+    turn.toolTurn = false;
+    turn.unfound = output;
+    this.arm();
+    if (
+      calls.some((c) =>
+        c.args?.steps?.some?.(
+          (s) => !["wait", "label", "box", "line"].includes(s?.action),
+        ),
+      )
+    ) {
+      turn.rounds = 0;
+      for (const c of calls) this.seen.delete(c.id);
+      return this.execute(turn, calls);
+    }
+    const data = await this.screen.update(this.direct);
+    if (this.turn !== turn) return;
+    this.deadline(turn);
+    const ask = `No input was sent: no control named ${JSON.stringify(label)} was found by name. Look at this image. If you can see what the user means, call desktop once and click its exact position. If not, ask one short question.`;
+    if (calls.length) turn.toolTurn = this.direct && !turn.callOver;
+    for (const message of calls.length
+      ? this.wire.results(
+          calls.map((c, i) => ({
+            id: c.id,
+            name: c.name,
+            response: { output: i ? "Handled by the first action." : ask },
+          })),
+          data,
+        )
+      : this.wire.text(ask, data))
+      this.send(message);
   }
   async execute(turn, calls) {
     // Replayed packets can contain both a completed call and a new one.
@@ -1015,6 +1171,15 @@ class Gemini {
         "Part of this request already ran. Check the result before continuing.",
       );
     if (turn.desktop) return this.localDesktop(turn, calls);
+    // "Attach this file" can need a click on Attach first, which only the
+    // model can see.
+    if (
+      turn.builtin?.action === "attach_file" &&
+      calls[0].args?.steps?.[0]?.action !== "attach_file"
+    ) {
+      turn.builtin = null;
+      return this.execute(turn, calls);
+    }
     if (turn.possibleLaunch) {
       const first = calls[0]?.args?.steps?.[0];
       const named =
@@ -1054,8 +1219,8 @@ class Gemini {
         )
       )
         return decline("Which window should I move, and to which side?");
-      if (!/^Unsupported (app|shortcut|window target)$/.test(error.message))
-        throw error;
+      // The person decides about these, not the model.
+      if (error.message.startsWith("Blocked · ")) return decline(error.message);
       if (error.message === "Unsupported window target")
         return decline(
           "Which window should I use? Bring it to the front and say ‘this window’.",
@@ -1070,10 +1235,11 @@ class Gemini {
         );
       turn.rejectedTool = true;
       turn.rounds += calls.length;
-      turn.toolTurn = this.direct;
+      turn.toolTurn = this.direct && !turn.callOver;
       for (const id of ids) this.seen.add(id);
-      const output =
-        "No input was sent. Use the exact supported app name or click the matching visible control instead. Do not use Run or type shell commands. If the target is ambiguous, ask one short question.";
+      const output = /^Unsupported (?:app|shortcut)$/.test(error.message)
+        ? "No input was sent. Use the exact supported app name or click the matching visible control instead. Do not use Run or type shell commands. If the target is ambiguous, ask one short question."
+        : `No input was sent, because a step was invalid: ${error.message}. Send the whole batch again with that step corrected.`;
       const results = calls.map((c) => ({
         id: c.id,
         name: c.name,
@@ -1093,26 +1259,26 @@ class Gemini {
       await this.screen.reading;
       if (this.turn !== turn || turn.pending) return;
     }
+    if (!this.screen.previous) {
+      await this.screen.update(true).catch(() => {});
+      if (this.turn !== turn || turn.pending) return;
+    }
     if (!this.screen.previous)
       throw Error("Waiting for a screen image. Retry your request.");
     if (single) {
       const first = batches[0][0];
-      if (turn.builtin) {
-        // Use the named window instead of sending a shortcut to the wrong app.
-        const windowOp = windowOps.includes(turn.builtin.action);
-        if (
-          first.action !== turn.builtin.action &&
-          !(
-            turn.builtin.action === "save_screenshot" &&
-            first.action === "copy_region"
-          ) &&
-          !(windowOp && ["click", "press", "move"].includes(first.action))
-        )
-          throw Error("Action did not match the spoken command.");
-        batches[0] = validate([turn.builtin]);
-      } else if (!["label", "box"].includes(first.action)) {
-        throw Error("A pointing request can only draw a marker.");
-      } else batches[0] = [first];
+      // The person's own words decide, whatever the model proposed: the named
+      // window instead of a shortcut sent to the wrong app.
+      if (turn.builtin) batches[0] = validate([turn.builtin]);
+      // "Point at Save" never clicks it. The click's position is still good.
+      else if (["label", "box"].includes(first.action)) batches[0] = [first];
+      else if (Number.isFinite(first.x) && Number.isFinite(first.y))
+        batches[0] = validate([
+          { action: "label", text: turn.target, x: first.x, y: first.y },
+        ]);
+      else if (!turn.reading)
+        return decline("I couldn't find that. Where is it?");
+      else batches[0] = [{ action: "wait" }];
     }
     // Live providers can retry an action with a new call ID before the
     // updated screen arrives. Don't apply an identical input twice.
@@ -1135,7 +1301,7 @@ class Gemini {
     const dispatched = [];
     if (actions.length) turn.skipped = repeat;
     turn.pending = ids;
-    turn.toolTurn = this.direct;
+    turn.toolTurn = this.direct && !turn.callOver;
     turn.rounds += calls.length;
     for (const id of ids) this.seen.add(id);
     const results = [];
@@ -1185,6 +1351,8 @@ class Gemini {
             input = validate([
               { action: "label", text: turn.target, ...point },
             ]);
+          else if (input[0].action === "wait")
+            return decline("I couldn't find that. Where is it?");
         }
         if (
           !skip &&

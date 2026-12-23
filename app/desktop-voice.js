@@ -254,7 +254,16 @@ function namedPointer(text, platform) {
     .replace(/^(?:could you |can you |would you )(?:please )?/, "")
     .replace(/ le ja$/u, " le jao")
     .replace(/ ले जा$/u, " ले जाओ")
-    .replace(/^(?:mouse se |माउस से )/u, "");
+    .replace(/^(?:mouse se |माउस से )/u, "")
+    // "Press the Save button", "save button dabao".
+    .replace(
+      /^(?:press|tap|hit|push) (?:on )?(?=(?:the )?.{1,60} (?:button|icon|link)$)/u,
+      "click ",
+    )
+    .replace(
+      /^(.{1,60} button) (?:ko )?(?:dabao|daba do|daba de|दबाओ|दबा दो)$/u,
+      "click $1",
+    );
   const hover =
     /^(?:hover (?:over |on )?|move (?:the |my )?(?:mouse|cursor|pointer) (?:over|to|onto|on) )(?:the )?(.{1,72})$/.exec(
       phrase,

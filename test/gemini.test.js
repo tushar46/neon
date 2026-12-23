@@ -821,22 +821,55 @@ test("OpenRouter uses a bearer key, 24 kHz and one tool reply per completed call
   assert.deepEqual(answers, ["Done."]);
   assert.deepEqual(errors, []);
 });
-test("an invalid later call prevents the entire group from running", async (t) => {
-  const { bot, actions, errors } = setup(t);
+test("an invalid later call prevents the entire group from running and gets one correction", async (t) => {
+  const { bot, actions, answers, errors } = setup(t);
   const ws = await start(bot);
   await bot.ask("test");
+  const invalid = (id) => ({
+    toolCall: {
+      functionCalls: [
+        { ...call, id },
+        { ...call, id: id + "b", args: { steps: [{ action: "unknown" }] } },
+      ],
+    },
+  });
+  ws.message(invalid("one"));
+  await flush();
+  assert.deepEqual(actions, []);
+  const told = ws.sent.at(-1).toolResponse.functionResponses;
+  assert.deepEqual(
+    told.map((r) => r.id),
+    ["one", "oneb"],
+  );
+  for (const r of told)
+    assert.match(r.response.output, /No input was sent.*Unsupported action/);
+  // The session stays open. A second invalid group ends in a question.
+  ws.message(invalid("two"));
+  await flush();
+  assert.deepEqual(actions, []);
+  assert.deepEqual(errors, []);
+  assert.equal(ws.readyState, 1);
+  assert.match(answers.at(-1), /\?$/);
+});
+test("text Neon never types is refused in words and the session goes on", async (t) => {
+  const { bot, actions, answers, errors } = setup(t);
+  const ws = await start(bot);
+  await bot.ask("clean up my disk");
   ws.message({
     toolCall: {
       functionCalls: [
-        call,
-        { ...call, id: "two", args: { steps: [{ action: "unknown" }] } },
+        {
+          ...call,
+          args: { steps: [{ action: "type", text: "rm -rf /" }] },
+        },
       ],
     },
   });
   await flush();
   assert.deepEqual(actions, []);
-  assert.match(errors[0], /Unsupported action/);
-  assert.equal(ws.readyState, 3);
+  assert.deepEqual(errors, []);
+  assert.match(answers.at(-1), /^Blocked · /);
+  assert.equal(ws.readyState, 1);
 });
 test("Windows typing pauses spare the live deadline only during input", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -978,6 +1011,44 @@ test("Gemini Live retries a reset before the socket opens, without replaying inp
   assert.deepEqual(first.sent, []);
   assert.equal(bot.ws.sent.length, 1);
   assert.ok(bot.ws.sent[0].setup);
+});
+test("a model that refuses the speech hints is asked again without them, once", async (t) => {
+  t.after(() => Gemini.plain.clear());
+  const options = { languages: ["en-IN", "hi-IN"] };
+  const { bot, errors } = setup(t, "gemini", options);
+  const ready = bot.voiceReady();
+  const first = bot.ws;
+  bot.Socket = class extends Socket {
+    constructor(...args) {
+      super(...args);
+      queueMicrotask(() => {
+        this.open();
+        this.message({ setupComplete: {} });
+      });
+    }
+  };
+  first.open();
+  const hints = (ws) => ws.sent[0].setup.inputAudioTranscription;
+  assert.deepEqual(hints(first).languageCodes, ["en-IN", "hi-IN"]);
+  first.readyState = 3;
+  first.emit("close", 1007, Buffer.from('Unknown name "customVocabulary"'));
+  await ready;
+  assert.deepEqual(hints(bot.ws), {});
+  assert.deepEqual(errors, []);
+  // Remembered, so the next session starts right away.
+  const next = setup(t, "gemini", options).bot;
+  await start(next);
+  assert.deepEqual(hints(next.ws), {});
+});
+test("a refused API key is reported at once, with no second attempt", async (t) => {
+  const { bot } = setup(t);
+  const ready = bot.voiceReady();
+  const first = bot.ws;
+  first.open();
+  first.readyState = 3;
+  first.emit("close", 1008, Buffer.from("API key not valid"));
+  await assert.rejects(ready, /Check your API key/);
+  assert.equal(Gemini.plain.size, 0);
 });
 for (const reason of ["ECONNRESET", "503"]) {
   test(`typed Gemini request keeps its original deadline after ${reason}`, async (t) => {
@@ -1169,9 +1240,12 @@ test("Google transcript fragments constrain the call like one transcript", async
     { action: "press", text: "space" },
   ];
   const click = [{ action: "click", x: 500, y: 500 }];
-  for (const [fragments, steps, expected, error] of [
+  // A pointing request only ever draws a marker, where the click would land.
+  const mark = [{ action: "label", text: "Play button", x: 500, y: 500 }];
+  for (const [fragments, steps, expected] of [
     [["Scroll", " up."], scroll, [[{ action: "scroll", dy: -600 }]]],
-    [["Point at", " the Play", " button"], click, [], /marker/],
+    [["Point at", " the Play", " button"], click, [mark]],
+    [["Point at", " the Play", " button"], [scroll[1]], []],
   ]) {
     const { bot, actions, errors } = setup(t, "gemini", {
       findLabel: async () => null,
@@ -1189,12 +1263,8 @@ test("Google transcript fragments constrain the call like one transcript", async
     await flush();
     await flush();
     assert.deepEqual(actions, expected, fragments.join(""));
-    if (error)
-      assert.match(
-        JSON.stringify(ws.sent.at(-1)) + errors.join(" "),
-        error,
-        fragments.join(""),
-      );
+    assert.deepEqual(errors, []);
+    assert.equal(ws.readyState, 1);
   }
 });
 test("Google pointing fragments read the frame's words once", async (t) => {
@@ -1516,8 +1586,10 @@ test("the label reader can relocate a mark but cannot authorize a click", async 
     },
   });
   await flush();
-  assert.equal(actions.length, 1);
-  assert.match(errors[0], /pointing request/);
+  // The click became a second mark.
+  assert.deepEqual(actions[1], actions[0]);
+  assert.equal(actions.length, 2);
+  assert.deepEqual(errors, []);
 });
 
 test("Stop while checking a label prevents a late mark", async (t) => {

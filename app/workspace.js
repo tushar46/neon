@@ -1,4 +1,4 @@
-const { spawn, execFile } = require("node:child_process");
+const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { targetName, join } = require("./desktop-voice");
@@ -260,18 +260,7 @@ async function openSite(site, browser = "chrome") {
     return require("./windows-apps").openWindowsApp(browser, {
       browserURL: url,
     });
-  await new Promise((ok, fail) => {
-    const child = spawn(require("./neon").chrome(), ["--new-window", url], {
-      stdio: "ignore",
-      detached: true,
-      windowsHide: false,
-    });
-    child.once("error", fail);
-    child.once("spawn", () => {
-      child.unref();
-      ok();
-    });
-  });
+  await require("./neon").startChrome(["--new-window", url]);
 }
 // Observe window identity, never a guessed foreground window. A slow browser
 // is polled, not launched twice. Ignore transient splash screens.
