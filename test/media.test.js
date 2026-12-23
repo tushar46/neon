@@ -76,3 +76,19 @@ test("the media helper uses Windows' own media controls and main volume", () => 
   // "Play" never pauses something already playing.
   assert.match(ps, /\$Do -eq 'play' -and \$state -ne 'Playing'/);
 });
+
+test("opening Chrome or YouTube first still plays the song directly", () => {
+  for (const [text, query] of [
+    ["open chrome youtube play ghost by cheema y", "ghost by cheema y"],
+    ["open youtube and play kesariya", "kesariya"],
+    ["youtube kholo aur kesariya chalao", "kesariya"],
+    ["open chrome and play despacito", "despacito"],
+  ])
+    assert.equal(said(text)?.query, query, text);
+  for (const text of [
+    "open chrome",
+    "open youtube",
+    "open chrome and search cats",
+  ])
+    assert.equal(said(text), null, text);
+});

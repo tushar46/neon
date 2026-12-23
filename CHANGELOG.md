@@ -2,6 +2,12 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.11.1](https://github.com/tushar46/neon/releases/tag/v1.11.1) — songs play first time
+
+- "Open Chrome/YouTube … play <song>" goes to the instant player.
+- Background filling is skipped in browsers; web pages get real keystrokes.
+- The activity log records the reason for every failed step.
+
 ## [1.11.0](https://github.com/tushar46/neon/releases/tag/v1.11.0) — YouTube and media
 
 - Play songs by name on YouTube (top result plays directly), auto-skip skippable YouTube ads, open the YouTube app when installed.

@@ -178,8 +178,22 @@ function playback(s) {
   };
 }
 
+// "open chrome youtube play X", "open youtube and play X", "YouTube kholo
+// aur X chalao": opening the browser or YouTube first is part of playing.
+const opener =
+  /^(?:(?:open|launch|start) )?(?:(?:google )?chrome|edge|microsoft edge|firefox|brave|(?:the )?browser)(?: (?:kholo|khol do|open karo|open kar do))?(?: (?:and|aur|then|phir|and then|me|mein|par|pe|in))? /u;
+const site =
+  /^(?:(?:open|launch|go to) )?(?:youtube|yt|you tube|यूट्यूब)(?: (?:kholo|khol do|khol ke|kholke|open karo|open kar do|open karke))?(?: (?:and|aur|then|phir|and then|me|mein|par|pe|on|in))? /u;
 function mediaRequest(text) {
-  const s = clean(text);
+  let s = clean(text);
+  const bare = s;
+  s = s.replace(opener, "");
+  s = s.replace(site, "");
+  // Only playing a song may follow the opening words.
+  if (s !== bare) {
+    const task = song(s) || playback(s);
+    return task?.op === "song" ? task : null;
+  }
   if (!s || s.length > 200) return null;
   return playback(s) || seek(s) || volume(s) || song(s);
 }

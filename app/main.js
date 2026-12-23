@@ -3317,8 +3317,12 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         // Background mode fills an empty text box in one go, without the
         // keyboard, so the person can keep typing elsewhere.
         await checkKeys();
+        // Web pages often ignore a value set from outside, so browsers
+        // always get real keys.
         const filled =
-          background() && backgroundClicks?.ready
+          background() &&
+          backgroundClicks?.ready &&
+          !browserName(frontApp()?.id)
             ? await backgroundClicks.fill(s.text, signal)
             : null;
         if (token !== epoch) throw Error("Cancelled");
@@ -3486,6 +3490,9 @@ async function recoverChange(
   }
   if (!error?.changed) {
     if (!handsFree || stoppedByPerson(error)) return null;
+    activity(
+      "error in " + step?.action + ": " + String(error?.message || error),
+    );
     stepNote("Something went wrong · fixing it");
     return failedStep(step, error) + skipped;
   }
@@ -3503,6 +3510,9 @@ async function recoverChange(
       return "ask";
     }
   }
+  activity(
+    "changed during " + step?.action + ": " + String(error?.message || ""),
+  );
   stepNote("Screen changed · looking again");
   const what =
     step.action === "type"
@@ -3718,6 +3728,7 @@ function connect(voiceSession = false) {
           /^Paused · Another action/.test(String(error?.message ?? ""))
         )
           throw error;
+        activity("error: " + String(error?.message || error));
         stepNote("Something went wrong · fixing it");
         return (
           "That request did not work: " +
