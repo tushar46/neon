@@ -1578,6 +1578,17 @@ function disarm() {
   clearInterval(monitor);
   monitor = null;
 }
+// The activity log says what looked like the person taking over.
+function tookOver(why) {
+  const held = driver.typingWith?.();
+  why ??= held
+    ? held + " was pressed"
+    : bar.isFocused()
+      ? "Neon's bar was clicked"
+      : "the mouse moved";
+  activity("took over: " + why);
+  return Error("Paused · You took control");
+}
 function arm() {
   disarm();
   const moved = watchSettling(config.pointerMode, settleUntil);
@@ -1602,15 +1613,7 @@ function arm() {
         driver.typing() ||
         bar.isFocused()
       ) {
-        const held = driver.typingWith?.();
-        activity(
-          "took over: " +
-            (held
-              ? held + " was pressed"
-              : bar.isFocused()
-                ? "Neon's bar was clicked"
-                : "the mouse moved"),
-        );
+        tookOver();
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -2045,7 +2048,7 @@ async function performDesktop(task) {
             await cursor(),
           )
         )
-          throw Error("Paused · You took control");
+          throw tookOver();
         current();
         result = await performSingle(step);
       }
@@ -2557,12 +2560,11 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
     // In background mode the mouse belongs to the person. Typing still
     // pauses, since Neon's keys go to the same window.
     if (background()) last = current;
-    if (
-      movedDuringAction(mode, last, current) ||
-      bar.isFocused() ||
-      driver.typing()
-    )
-      throw Error("Paused · You took control");
+    if (movedDuringAction(mode, last, current))
+      throw tookOver(
+        `the mouse moved from ${last.x},${last.y} to ${current.x},${current.y}`,
+      );
+    if (bar.isFocused() || driver.typing()) throw tookOver();
     return current;
   };
   // After one out-of-date look, the retried step is shown to the person.
@@ -2666,7 +2668,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           const outcome = await layouts.run(s.task, {
             check: async () => {
               await check();
-              if (driver.pressing?.()) throw Error("Paused · You took control");
+              if (driver.pressing?.())
+                throw tookOver("a mouse button was pressed");
             },
             find: layoutWindow,
             progress: (i, n, name) => {
@@ -2720,7 +2723,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         status(doing(s));
         const ensure = async () => {
           await check();
-          if (driver.pressing?.()) throw Error("Paused · You took control");
+          if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
         };
         if (mac) {
           if (!systemPreferences.isTrustedAccessibilityClient(false))
@@ -2874,7 +2877,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         ? await keyboardTarget(signal, expectedWindow || observedWindow, check)
         : null;
       if (expectedWindow && target !== expectedWindow)
-        throw Error("Paused · You took control");
+        throw tookOver("another window came to the front");
       if (keys && observedWindow && target !== observedWindow)
         throw new Changed();
       let field =
@@ -2965,7 +2968,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             (tabWindow && driver.active() !== tabWindow)
           )
             throw Error("Browser focus changed. Stopped.");
-          if (driver.pressing?.()) throw Error("Paused · You took control");
+          if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
           return point;
         };
         if (process.platform === "win32") {
@@ -3453,7 +3456,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           a.includes("click") &&
           (p.x !== start.x || p.y !== start.y);
         if ((windows || mac) && driver.pressing?.())
-          throw Error("Paused · You took control");
+          throw tookOver("a mouse button was pressed");
         if (
           (windows || mac) &&
           (hover ||
@@ -3470,11 +3473,10 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           const ensure = async () => {
             signal.throwIfAborted();
             const current = await check();
-            if (
-              driver.pressing?.() ||
-              (locked && guard.activeWindow() !== locked)
-            )
-              throw Error("Paused · You took control");
+            if (driver.pressing?.())
+              throw tookOver("a mouse button was pressed");
+            if (locked && guard.activeWindow() !== locked)
+              throw tookOver("another window came to the front");
             return current;
           };
           if (!hover) home = start;
@@ -3508,8 +3510,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
               windows ? screen.dipToScreenPoint(last) : undefined,
             );
             const at = await ensure();
-            if (at.x !== last.x || at.y !== last.y)
-              throw Error("Paused · You took control");
+            if (at.x !== last.x || at.y !== last.y) throw tookOver();
             if (!planProgress?.running && token === epoch)
               choice.remember(before.target, at);
           }
@@ -3540,13 +3541,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             }
             await delay(25);
           }
-          const current = await check();
-          if (
-            driver.pressing?.() ||
-            current.x !== start.x ||
-            current.y !== start.y
-          )
-            throw Error("Paused · You took control");
+          await check();
+          if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
           home = start;
           last = p;
           await driver.move(mac ? p : screen.dipToScreenPoint(p));
@@ -3592,7 +3588,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         const target = driver.scrollPoint(wheelWindow, point, header);
         if (!target) throw new Changed("Could not confirm the scroll window.");
         if (target.x !== point.x || target.y !== point.y) {
-          if (driver.pressing?.()) throw Error("Paused · You took control");
+          if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
           home = observed;
           // Move to a representable logical pixel. On scaled monitors a
           // physical midpoint can otherwise read back one pixel away.
@@ -3611,8 +3607,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           observed = await check();
           // Electron rounds logical points differently across displays.
           // Only adopt that rounding if Win32 confirms the exact pixel.
-          if (wheelMoved(wheelPoint(observed)))
-            throw Error("Paused · You took control");
+          if (wheelMoved(wheelPoint(observed))) throw tookOver();
           last = observed;
         }
       }
@@ -3621,21 +3616,20 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           await delay(35);
           observed = await check();
         }
-        if (
-          home &&
-          (driver.pressing?.() ||
-            observed.x !== last.x ||
-            observed.y !== last.y)
-        )
-          throw Error("Paused · You took control");
+        if (home && driver.pressing?.())
+          throw tookOver("a mouse button was pressed");
+        // A hand that rests on the mouse nudges it by a pixel or two. That is
+        // no takeover: the pointer goes back to the exact place.
         if (process.platform === "win32")
           alignWindowsPointer(last, observed, screen, driver.move, mode);
+        else if (home && (observed.x !== last.x || observed.y !== last.y))
+          throw tookOver();
       }
       if (quiet) {
         const physical = screen.dipToScreenPoint(quietPoint);
         await guard.recheck(before, s, physical);
         await check();
-        if (driver.pressing?.()) throw Error("Paused · You took control");
+        if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
         claim(before.target?.control);
         // A press that never answered may still have happened.
         inputSent = true;
@@ -3655,7 +3649,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           last = quietPoint;
           await driver.move(physical);
           alignWindowsPointer(last, await cursor(), screen, driver.move, mode);
-          if (driver.pressing?.()) throw Error("Paused · You took control");
+          if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
           inputSent = true;
           await driver.click(last, "left", 1);
           await delay(35);
@@ -3701,12 +3695,12 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
               : undefined;
           await guard.recheck(before, s, clickPoint);
           const current = await check();
-          if (home && (current.x !== last.x || current.y !== last.y))
-            throw Error("Paused · You took control");
           if (process.platform === "win32")
             alignWindowsPointer(last, current, screen, driver.move, mode);
+          else if (home && (current.x !== last.x || current.y !== last.y))
+            throw tookOver();
         }
-        if (driver.pressing?.()) throw Error("Paused · You took control");
+        if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
         claim(before.target?.control);
         inputSent = true;
         await driver.click(

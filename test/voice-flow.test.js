@@ -738,6 +738,26 @@ test("hands-free, words read from the screen are clicked without a question", as
   assert.deepEqual(pc.asked, ["delete account"]);
 });
 
+test("a hand resting on the mouse doesn't stop a click, moving it does", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Inbox")] });
+  const click = { action: "click", target: "Compose", x: 300, y: 400 };
+  const { frame } = pc;
+  let nudge = 1;
+  pc.frame = () => {
+    pc.x += nudge;
+    return frame();
+  };
+  pc.onClick = () => pc.changes++;
+  await pc.say("Click on compose", [{ ...click, effect: "none" }]);
+  assert.deepEqual(pc.clicks, [[300, 400, "left"]]);
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  await settle();
+  nudge = 40;
+  await pc.say("Click on compose again", [{ ...click, effect: "none" }]);
+  assert.equal(pc.clicks.length, 1);
+  assert.match(pc.log.join("\n"), /took over: the mouse moved from/);
+});
+
 test("a button without a name is clicked where the AI sees it", async (t) => {
   const pc = await desk(t, { windows: [chromeWindow("Inbox")] });
   const click = {
