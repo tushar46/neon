@@ -401,7 +401,8 @@ form button:hover {
   background: var(--raise);
   color: var(--t1);
 }
-#credit {
+#credit,
+#star {
   align-items: center;
   align-self: center;
   color: var(--t2);
@@ -423,8 +424,22 @@ form button:hover {
   color: transparent;
   font: 500 12px/1.3 var(--loud);
 }
-#credit:hover {
+#credit:hover,
+#star:hover {
   color: var(--t1);
+}
+#star svg {
+  fill: var(--c2);
+  height: 17px;
+  stroke: none;
+  width: 17px;
+}
+#star b {
+  color: var(--c2);
+  font-weight: 600;
+}
+#star:hover b {
+  text-decoration: underline;
 }
 
 /* What this command is doing */
@@ -997,7 +1012,7 @@ meter {
 #updateNow {
   margin-top: 14px;
 }
-/* What a version brings: the name first, then what it does. */
+/* What a version brings: what kind of change, then a few words. */
 .news {
   color: var(--t2);
   max-height: min(300px, 42vh);
@@ -1005,6 +1020,10 @@ meter {
 }
 #newsDialog {
   width: 520px;
+}
+#newsDialog .pair {
+  align-items: center;
+  justify-content: space-between;
 }
 #newsList {
   margin: 16px -10px 0 0;
@@ -1015,7 +1034,7 @@ meter {
   color: var(--t1);
   font-size: inherit;
   font-weight: 600;
-  margin: 18px 0 10px;
+  margin: 14px 0 4px;
 }
 .news h3:first-child {
   margin-top: 0;
@@ -1026,24 +1045,23 @@ meter {
   padding: 0;
 }
 .news li {
-  border-top: 1px solid var(--line);
-  line-height: 1.5;
-  padding: 11px 0;
-}
-#newsList ul:first-child li:first-child {
-  border-top: 0;
-  padding-top: 0;
+  color: var(--t1);
+  display: flex;
+  gap: 12px;
+  line-height: 1.4;
+  padding: 5px 0;
 }
 #updateNews {
   margin-top: 12px;
 }
-.news b,
-.news span {
-  display: block;
-}
 .news b {
-  color: var(--t1);
+  color: var(--c2);
+  flex: 0 0 6.7em;
   font-weight: 600;
+  white-space: nowrap;
+}
+.news [data-kind="Fixed"] b {
+  color: var(--t2);
 }
 #updateBar {
   appearance: none;

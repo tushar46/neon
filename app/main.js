@@ -868,15 +868,10 @@ updates.changed = () => hub?.notify("updates");
 updates.downloaded = () => metrics.send("update_downloaded");
 updates.announce = ({ version, news }) => {
   if (!Notification.isSupported()) return;
-  const names = (news?.[0]?.points || [])
-    .map(({ name }) => name)
-    .filter(Boolean)
-    .slice(0, 3);
+  const names = (news?.[0]?.points || []).map(({ text }) => text).slice(0, 3);
   const notice = new Notification({
     title: "Neon " + version + " is available",
-    body: names.length
-      ? "New: " + names.join(", ") + "."
-      : "Open Neon to review the update.",
+    body: names.length ? names.join(" · ") : "Open Neon to review the update.",
   });
   notice.on("click", () => hub?.show());
   notice.show();

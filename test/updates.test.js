@@ -414,7 +414,7 @@ test("an update brings the notes of every version in between, newest first", () 
     [
       notes(
         "1.2.0",
-        "# Neon 1.2.0 — faster\n\n- **Songs.** Plays [any](https://example.org) *song*.\n  Also slowly.\n- <img src=x onerror=alert(1)>",
+        "# Neon 1.2.0 — faster\n\n- New: plays [any](https://example.org) *song*.\n- **Clicks land.** Before, they went\n  somewhere else.\n- fixed: <img src=x onerror=alert(1)>\n- The old bar kept the processor busy while it waited. Now nothing at all moves until someone speaks.",
       ),
       notes("1.1.0", "- One thing"),
       notes("1.0.0", "- Old"),
@@ -427,13 +427,17 @@ test("an update brings the notes of every version in between, newest first", () 
   assert.deepEqual(news, [
     {
       version: "1.2.0",
-      title: "faster",
       points: [
-        { name: "Songs", text: "Plays any song. Also slowly." },
-        { name: "", text: "<img src=x onerror=alert(1)>" },
+        { kind: "New", text: "plays any song" },
+        { kind: "", text: "Clicks land" },
+        { kind: "Fixed", text: "<img src=x onerror=alert(1)>" },
+        {
+          kind: "",
+          text: "The old bar kept the processor busy while it waited",
+        },
       ],
     },
-    { version: "1.1.0", title: "", points: [{ name: "", text: "One thing" }] },
+    { version: "1.1.0", points: [{ kind: "", text: "One thing" }] },
   ]);
 });
 test("the notes inside the app are the newest release notes", () => {
@@ -446,4 +450,10 @@ test("the notes inside the app are the newest release notes", () => {
   const [latest] = JSON.parse(text());
   assert.equal(latest.version, require("../package.json").version);
   assert.ok(latest.points.length);
+  // The person reads them in a small card: a few words each.
+  for (const { version, points } of JSON.parse(text()))
+    for (const { kind, text: words } of points) {
+      assert.ok(kind, `${version}: ${words}`);
+      assert.ok(words.length <= 60, `${version}: ${words}`);
+    }
 });

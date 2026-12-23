@@ -619,9 +619,13 @@ function start(adapter) {
     )
       return;
     if (op === "state") return state();
-    // The maker credit. Only this fixed address ever opens from here.
-    if (op === "credit" && w.isFocused()) {
-      await shell.openExternal("https://github.com/tushar46");
+    // The maker credit and the star. Only these fixed addresses ever open.
+    const page = {
+      credit: "https://github.com/tushar46",
+      star: "https://github.com/tushar46/neon",
+    };
+    if (Object.hasOwn(page, op) && w.isFocused()) {
+      await shell.openExternal(page[op]);
       return;
     }
     if (windows && w.isFocused() && ["micPrivacy", "micSound"].includes(op)) {

@@ -47,7 +47,12 @@ fs.writeFileSync(path.join(profile, "neon-sound.txt"), "off");
 for (const key of Object.keys(process.env))
   if (/API_KEY|^NEON_/.test(key)) delete process.env[key];
 dialog.showErrorBox = (title, text) => fail(title + " " + text);
-shell.openExternal = async () => fail("Unexpected external browser launch");
+let opened;
+shell.openExternal = async (url) => {
+  if (url !== "https://github.com/tushar46/neon")
+    fail("Unexpected external browser launch");
+  opened = url;
+};
 process.on("unhandledRejection", fail);
 setTimeout(() => fail("The check took too long"), 100000).unref();
 
@@ -96,6 +101,12 @@ app.whenReady().then(async () => {
     page("document.getElementById('newsDialog').open"),
   );
   await picture("0-news");
+  await until("the star opens the repository", async () => {
+    if (opened) return true;
+    home.focus();
+    await page("document.getElementById('star').click()");
+    return !!opened;
+  });
   await page("document.getElementById('newsClose').click()");
   const saved = () =>
     JSON.parse(fs.readFileSync(path.join(profile, "preferences.json"), "utf8"));

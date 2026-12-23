@@ -162,17 +162,18 @@ function newsList(box, news, names) {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.replaceChildren(
-    ...news.flatMap(({ version, title, points }) => {
+    ...news.flatMap(({ version, points }) => {
       const list = document.createElement("ul");
-      for (const { name, text } of points) {
+      for (const { kind, text } of points) {
         const item = document.createElement("li");
-        if (name) item.append(make("b", name));
-        if (text) item.append(make("span", text));
+        if (kind) {
+          item.append(make("b", kind));
+          item.dataset.kind = kind;
+        }
+        item.append(make("span", text));
         list.append(item);
       }
-      return names
-        ? [make("h3", "Neon " + version + (title ? ": " + title : "")), list]
-        : [list];
+      return names ? [make("h3", "Neon " + version), list] : [list];
     }),
   );
 }

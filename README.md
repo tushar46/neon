@@ -2,7 +2,7 @@
 
 <img src="media/banner.png" alt="Neon: Bolo. Neon kar dega." width="100%" />
 
-[![Latest release](https://img.shields.io/badge/release-v1.14.0-6d5cff?style=flat-square)](https://github.com/tushar46/neon/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v1.14.2-6d5cff?style=flat-square)](https://github.com/tushar46/neon/releases/latest)
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0e7490?style=flat-square&logo=windows)](#%EF%B8%8F-download)
 [![CI](https://img.shields.io/badge/CI-tested%20on%20Windows-22c55e?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/tests-1100%2B%20passing-22c55e?style=flat-square)](test)
