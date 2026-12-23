@@ -8,7 +8,7 @@ const blocked = new Set(
 );
 // Words that say it's a thing on screen or a task, not an app.
 const notApp =
-  /\b(?:mat|mt|nahi|nahin|na|not|don't|dont|never|please|file|files|tab|tabs|link|page|result|results|video|song|message|messages|chat|email|it|this|that|these|those|first|second|third|last|next|previous|new|latest|recent|downloaded|my|and|aur|then|phir|or|to|for|with|from|in|on|at|of|par|pe|me|mein|ko|ka|ki|ke)\b/i;
+  /\b(?:folder|folders|directory|website|site|url|www|http|https|mat|mt|nahi|nahin|na|not|don't|dont|never|please|file|files|tab|tabs|link|page|result|results|video|song|message|messages|chat|email|it|this|that|these|those|first|second|third|last|next|previous|new|latest|recent|downloaded|my|and|aur|then|phir|or|to|for|with|from|in|on|at|of|par|pe|me|mein|ko|ka|ki|ke)\b/i;
 function searchable(name) {
   const text = String(name || "")
     .trim()
@@ -17,7 +17,9 @@ function searchable(name) {
     text.length < 2 ||
     text.length > 40 ||
     text.split(" ").length > 4 ||
-    !/^[\p{L}\p{M}\d][\p{L}\p{M}\d .+&'-]*$/u.test(text) ||
+    // Latin names only: Windows search matches app names as installed.
+    !/^[a-z\d][a-z\d .+&'-]*$/i.test(text) ||
+    text.toLowerCase() in Object.prototype ||
     /\.(?:exe|bat|cmd|ps1|vbs|js|msi|lnk|com|scr)$/i.test(text) ||
     notApp.test(text)
   )

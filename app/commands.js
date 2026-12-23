@@ -251,7 +251,26 @@ function windowsLaunch(text) {
   if (start) return "open " + start[1];
   return text;
 }
+// Windows: "open <name>" that nothing else understood opens the closest
+// installed app or goes to Windows search.
 function local(input, language, platform = process.platform) {
+  const step = exactLocal(input, language, platform);
+  if (step !== undefined || platform !== "win32") return step;
+  const text = spoken(
+    require("./neon-commands").translateCommand(input, platform),
+  );
+  const open =
+    /^open (?:up )?(?:(?:my|the) )?([a-z\d .+&'-]+?)(?: (app|application|program))?$/i.exec(
+      windowsLaunch(text),
+    );
+  if (!open) return undefined;
+  const name = appName(open[1]);
+  if (folders.includes(name) || /^(?:app|up|it|this|that)$/.test(name))
+    return undefined;
+  const found = windowsOpenable(name);
+  return found ? { action: "open", text: found } : undefined;
+}
+function exactLocal(input, language, platform = process.platform) {
   input = require("./neon-commands").translateCommand(input, platform);
   const typed = /^type ([\s\S]+)$/i.exec(input.trimStart());
   if (typed && typed[1].trim()) return { action: "type", text: typed[1] };
@@ -320,12 +339,8 @@ function local(input, language, platform = process.platform) {
       (kind !== "folder" && Object.hasOwn(programs, name))
     )
       return { action: "open", text: name };
-    const found =
-      kind !== "folder" &&
-      platform === "win32" &&
-      !shortcut(text, platform) &&
-      windowsOpenable(name);
-    if (found) return { action: "open", text: found };
+    if (kind !== "folder" && platform === "win32" && isWindowsApp(name))
+      return { action: "open", text: name };
   }
   const step = shortcut(text, platform);
   if (step) return step;
