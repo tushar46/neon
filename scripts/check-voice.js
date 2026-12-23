@@ -9,10 +9,12 @@ const fs = require("node:fs");
 const http = require("node:http");
 const { createRequire } = require("node:module");
 const path = require("node:path");
+const readline = require("node:readline");
 const { setTimeout: delay } = require("node:timers/promises");
 const { compileFunction } = require("node:vm");
+const { Worker } = require("node:worker_threads");
 
-const { app, clipboard, desktopCapturer, screen } = electron;
+const { app, clipboard } = electron;
 // No request leaves for Google. The key only has to look saved.
 process.env.GEMINI_API_KEY = "check-voice";
 const filename = path.join(__dirname, "../app/main.js");
@@ -21,6 +23,10 @@ const { Gemini } = load("./gemini");
 const driver = load("./native");
 const neon = load("./neon");
 const { Desktop, tabTitle } = load("./desktop-state");
+
+// Printed at once, also when something blocks this process right after.
+const say = (line) => fs.writeSync(1, line + "\n");
+const started = Date.now();
 
 // A page with a button, a text box, a picture without a name, and something
 // that never stops moving, like a video or a live chart.
@@ -46,6 +52,39 @@ let n = 0;
 if (performance.getEntriesByType("navigation")[0].type === "reload")
   document.title = "Neon check, loaded again";
 </script>`;
+
+// What is on screen, as a picture. Neon itself takes it in its bar's window.
+const camera = spawn(
+  "powershell.exe",
+  [
+    "-NoProfile",
+    "-Command",
+    String.raw`
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace W -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+[void][W.Dpi]::SetProcessDPIAware()
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+while ($null -ne [Console]::In.ReadLine()) {
+  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $m = New-Object System.IO.MemoryStream
+  $bmp.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  [Console]::Out.WriteLine([Convert]::ToBase64String($m.ToArray()))
+}`,
+  ],
+  { stdio: ["pipe", "pipe", "ignore"] },
+);
+const shots = readline.createInterface({ input: camera.stdout });
+const waiting = [];
+shots.on("line", (line) =>
+  waiting.shift()?.("data:image/jpeg;base64," + line.trim()),
+);
+const picture = () =>
+  new Promise((resolve) => {
+    waiting.push(resolve);
+    camera.stdin.write("\n");
+  });
 
 class Socket extends EventEmitter {
   readyState = 0;
@@ -118,12 +157,48 @@ function boot(state) {
   )((name) => mocks[name] ?? load(name), state, path.dirname(filename));
 }
 
-// A window that never answers must not hold up the build.
-const limit = setTimeout(() => {
-  console.log("FAIL The voice checks took longer than three minutes.");
-  app.exit(1);
-}, 180000);
-limit.unref();
+// Close what this check opened, also when a window never answers.
+function end(failed) {
+  for (const image of ["notepad.exe", "chrome.exe"])
+    spawnSync("taskkill", ["/F", "/T", "/IM", image], { stdio: "ignore" });
+  say(failed ? failed + " voice checks failed." : "Voice commands work.");
+  camera.kill();
+  app.exit(failed ? 1 : 0);
+}
+setTimeout(() => {
+  say("FAIL The voice checks took longer than two minutes.");
+  end(1);
+}, 120000).unref();
+
+// Where this process hangs, if it does.
+if (process.env.NEON_CHECK_LOG) {
+  const beat = new Int32Array(new SharedArrayBuffer(4));
+  setInterval(() => Atomics.add(beat, 0, 1), 200).unref();
+  new Worker(
+    `const { workerData: beat } = require("node:worker_threads");
+    const { Session } = require("node:inspector");
+    const fs = require("node:fs");
+    let last = -1, still = 0, told = false;
+    setInterval(() => {
+      const now = Atomics.load(beat, 0);
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still < 8 || told) return;
+      told = true;
+      fs.writeSync(1, "BLOCKED for 8 seconds\\n");
+      const session = new Session();
+      session.connectToMainThread();
+      session.on("Debugger.paused", ({ params }) => {
+        for (const f of params.callFrames.slice(0, 12))
+          fs.writeSync(1, "  at " + f.functionName + " " + f.url + ":" + (f.location.lineNumber + 1) + "\\n");
+        session.post("Debugger.resume");
+      });
+      session.post("Debugger.enable");
+      session.post("Debugger.pause");
+    }, 1000);`,
+    { eval: true, workerData: beat },
+  ).unref();
+}
 
 app.whenReady().then(async () => {
   const windows = new Desktop({ self: ["electron.exe"] });
@@ -132,25 +207,21 @@ app.whenReady().then(async () => {
     const win = await front();
     return win ? tabTitle(win) || win.title : "";
   };
+  const log = [];
+  if (process.env.NEON_CHECK_LOG)
+    log.push = (line) => {
+      say(`       ${Date.now() - started} ${line}`);
+      return Array.prototype.push.call(log, line);
+    };
   const state = {
-    log: [],
+    log,
     ended: [],
     bar: quiet({
       webContents: quiet(),
       getBounds: () => ({ x: 0, y: 0, width: 10, height: 10 }),
     }),
     hub: quiet(),
-    frame: async () => {
-      const { size } = screen.getPrimaryDisplay();
-      const [source] = await desktopCapturer.getSources({
-        types: ["screen"],
-        thumbnailSize: size,
-      });
-      return (
-        "data:image/jpeg;base64," +
-        source.thumbnail.toJPEG(78).toString("base64")
-      );
-    },
+    frame: picture,
   };
   let failed = 0,
     server,
@@ -198,7 +269,7 @@ app.whenReady().then(async () => {
 
     let calls = 0;
     // `steps` is what the AI sends for it. Without any it only talks.
-    const say = async (text, steps) => {
+    const speak = async (text, steps) => {
       const before = state.ended.length;
       ws.message({ voiceActivity: { type: "ACTIVITY_START" } });
       for (const word of text.match(/\s*\S+/g)) {
@@ -231,7 +302,7 @@ app.whenReady().then(async () => {
       m.toolResponse?.functionResponses.some((r) => r.id === id);
     const check = async (said, want, { steps, wait = 3000 } = {}) => {
       const from = state.log.length;
-      const ms = await say(said, steps);
+      const ms = await speak(said, steps);
       let now, ok;
       for (let i = 0; i * 250 <= wait; i++) {
         now = await title();
@@ -240,10 +311,10 @@ app.whenReady().then(async () => {
         await delay(250);
       }
       failed += !ok;
-      console.log(
+      say(
         `${ok ? "ok  " : "FAIL"} "${said}" -> ${JSON.stringify(state.ended.at(-1)?.[0])} in ${ms} ms, in front: ${JSON.stringify(now)}`,
       );
-      if (!ok) console.log("     " + state.log.slice(from).join("\n     "));
+      if (!ok) say("     " + state.log.slice(from).join("\n     "));
       return ok;
     };
 
@@ -304,16 +375,11 @@ app.whenReady().then(async () => {
     );
   } catch (error) {
     failed++;
-    console.log("FAIL " + (error.stack || error));
-    console.log("     " + state.log.slice(-15).join("\n     "));
+    say("FAIL " + (error.stack || error));
+    say("     " + state.log.slice(-15).join("\n     "));
   }
   session?.stopAds();
   session?.bot.close();
   server?.close();
-  for (const image of ["notepad.exe", "chrome.exe"])
-    spawnSync("taskkill", ["/F", "/T", "/IM", image], { stdio: "ignore" });
-  console.log(
-    failed ? failed + " voice checks failed." : "Voice commands work.",
-  );
-  app.exit(failed ? 1 : 0);
+  end(failed);
 });
