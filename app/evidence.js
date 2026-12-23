@@ -249,7 +249,7 @@ function proves(goal, items) {
       same.some(
         (c) =>
           !goal.old.includes(c.target.control.id) &&
-          /^(?:message sent|email sent|view sent message|संदेश भेजा गया)[.!]?$/iu.test(
+          /^(?:message sent|email sent|view (?:sent )?message|संदेश भेजा गया)[.!]?$/iu.test(
             c.name,
           ),
       )
@@ -287,6 +287,8 @@ function proves(goal, items) {
   );
 }
 async function verifyGoal(goal, guard, oldWindow, signal) {
+  // Gmail answers with a small "View message" at the far end of its page.
+  if (goal.kind === "submission") guard.sought = "message";
   for (const ms of [0, 160, 340, 650]) {
     if (ms) await guard.delay(ms);
     signal.throwIfAborted();

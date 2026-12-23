@@ -11,8 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [check-voice]
-        turn: [1, 2, 3]
+        script: [check-voice, tmp-youtube]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

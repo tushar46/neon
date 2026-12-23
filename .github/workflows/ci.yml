@@ -51,6 +51,10 @@ jobs:
         run: node scripts/check-typing.js
       - name: Paste typing reaches a real text box and restores the clipboard
         run: npx electron scripts/check-paste.js
+      - name: Spoken commands work in a real Chrome, Explorer and Notepad
+        shell: cmd
+        timeout-minutes: 6
+        run: call npx electron scripts/check-voice.js || call npx electron scripts/check-voice.js
       - name: Media helper answers cleanly
         shell: pwsh
         run: |

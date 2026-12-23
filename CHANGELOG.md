@@ -6,6 +6,7 @@ All notable changes to Neon. Each version links to its release with the Windows 
 
 - Songs, websites and searches are found in whole sentences (app/spoken.js) and run without the AI. New steps play_song and web_search for the AI itself.
 - Hands-free typing and keys check the window in front, not the whole picture, so a playing video no longer blocks them.
+- Pasted text stays on the clipboard for three seconds, so a busy app can't read the person's old copy instead.
 - An unconfirmed click no longer locks the rest of the request; only sends, payments and deletes do.
 - The Windows control reader survives a slow start, a cancelled read and a window it can't read. It is warmed when speech starts, and looks a spoken name up on the whole page, in folders and on the desktop.
 - A control without a name is clicked where its words are, or where the AI sees it, without a question in hands-free mode.

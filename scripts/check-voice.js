@@ -424,6 +424,9 @@ app.whenReady().then(async () => {
   session?.stopAds();
   session?.bot.close();
   server?.close();
-  fs.rmSync(files, { recursive: true, force: true });
+  // Explorer still shows the folder. The temp folder may keep it.
+  try {
+    fs.rmSync(files, { recursive: true, force: true });
+  } catch {}
   end(failed);
 });
