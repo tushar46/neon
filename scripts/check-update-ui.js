@@ -55,7 +55,7 @@ app
     ]) {
       await new Promise((r) => setTimeout(r, 200));
       const result = await run(
-        'document.querySelector("header #upgrade").getAttribute("aria-label")',
+        'document.querySelector("nav #upgrade").getAttribute("aria-label")',
       );
       assert.equal(result, label);
       if (label === "Install & restart")
@@ -75,7 +75,7 @@ app
       await run('document.getElementById("upgrade").click()');
     }
     assert.deepEqual(calls.at(-1), ["install", "0.6.0"]);
-    await run('document.querySelector("nav [data-tab=voice]").click()');
+    await run('document.querySelector("[data-part=mouse]").click()');
     assert.ok(
       await run(
         '!document.querySelector("#pointerCard").hidden && document.querySelector("#smartMouse").checked',
@@ -96,7 +96,7 @@ app
       );
     }
     console.log("Smart mouse and Mac shortcut status passed");
-    await run('document.querySelector("nav [data-tab=models]").click()');
+    await run('document.querySelector("[data-part=tasks]").click()');
     for (const id of ["routine", "chooseFile", "forgetFile"]) {
       await run('document.getElementById("' + id + '").click()');
       await new Promise((r) => setTimeout(r, 100));
@@ -115,7 +115,7 @@ app
         );
     }
     console.log("Routine controls and selected file display passed");
-    await run('document.querySelector("nav [data-tab=history]").click()');
+    await run('document.querySelector("[data-part=look]").click()');
     assert.ok(
       await run(
         '!document.querySelector("#analytics").checked && document.querySelector("#analytics").offsetWidth>0',
@@ -132,7 +132,7 @@ app
     }
     assert.ok(
       await run(
-        'document.querySelector("aside").scrollHeight <= document.querySelector("aside").clientHeight',
+        'document.querySelector("nav").scrollHeight <= document.querySelector("nav").clientHeight',
       ),
     );
     app.exit(0);

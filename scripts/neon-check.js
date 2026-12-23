@@ -92,7 +92,7 @@ async function until(fn) {
   hub.restore();
   hub.focus();
   await js(
-    "document.querySelector('[data-tab=history]').click(); document.querySelector('[data-op=demo]').click()",
+    "document.querySelector('[data-op=demo]').click()",
   );
   await until(() =>
     js("document.body.textContent.includes('Offline test completed')"),

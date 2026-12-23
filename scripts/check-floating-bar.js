@@ -28,12 +28,12 @@ module.exports = async (dashboard, bar, toggle) => {
   assert.ok(!bar.isFocused(), "Startup must not take keyboard focus");
   assert.equal(await home("pilot.send('state').then(s=>s.voice)"), false);
   assert.equal(
-    await prompt("document.querySelector('#barHint kbd').textContent"),
+    await prompt("document.querySelector('#words').textContent"),
     "Ctrl + Space",
   );
   assert.ok(
     await prompt(
-      "!barHint.hidden && barHint.offsetTop >= panel.offsetHeight && barHint.getBoundingClientRect().bottom <= innerHeight + 1",
+      "!document.getElementById('text').hidden && panel.offsetHeight <= innerHeight + 1",
     ),
   );
   if (process.argv.includes("--preview")) {
@@ -49,9 +49,11 @@ module.exports = async (dashboard, bar, toggle) => {
     }
     console.log("Preview", folder);
   }
-  await wait(1960);
+  await wait(4400);
   assert.ok(
-    await prompt("barHint.hidden && innerHeight <= panel.offsetHeight+1"),
+    await prompt(
+      "document.getElementById('text').hidden && innerHeight <= panel.offsetHeight+1",
+    ),
   );
   await visible(true);
   await home("document.getElementById('barToggle').click()");
@@ -59,13 +61,13 @@ module.exports = async (dashboard, bar, toggle) => {
   await home("document.getElementById('barToggle').click()");
   await visible(true);
   assert.ok(!dashboard.isMinimized() && !bar.isFocused());
-  assert.ok(await prompt("barHint.hidden"));
+  assert.ok(await prompt("document.getElementById('text').hidden"));
   toggle();
   await visible(false);
   toggle();
   await visible(true);
   await prompt("panel.dispatchEvent(new MouseEvent('mouseenter'))");
-  await wait(320);
+  await wait(700);
   assert.ok(
     await prompt(
       "document.getElementById('hideBar').offsetWidth>0 && document.getElementById('command').scrollWidth <= panel.offsetWidth+1",
@@ -73,9 +75,9 @@ module.exports = async (dashboard, bar, toggle) => {
   );
   await prompt("document.getElementById('hideBar').click()");
   await visible(false);
-  await home("document.querySelector('footer [data-op=bar]').click()");
+  await home("document.querySelector('#factBar').click()");
   await visible(true);
   console.log(
-    "Startup, 2s hint, focus, microphone, sidebar, shortcut, close and reopen passed",
+    "Startup, 4s hint, focus, microphone, sidebar, shortcut, close and reopen passed",
   );
 };

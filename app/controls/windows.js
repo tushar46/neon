@@ -840,7 +840,9 @@ function tabReader(open = () => openHelper(spawn)) {
   function cancel() {
     for (const job of [active, ...queue]) if (job) giveUp(job);
   }
-  return { prepare, read, query, cancel, stop };
+  // Whether it has answered since it started, so the next answer is quick.
+  const ready = () => !!child && warm;
+  return { prepare, ready, read, query, cancel, stop };
 }
 // Reuse only the read-only process within a command. A new ActiveWindow
 // and hit test are required for every lookup. Invokes stay one-shot.

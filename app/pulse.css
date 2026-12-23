@@ -1,30 +1,21 @@
-/* The small card in the corner. Same surface, type and colors as the
-   dashboard and the floating bar. */
+/* The small card in the corner, for when the floating bar is hidden. The same
+   dark surface as the bar, whatever the system theme. */
+@font-face {
+  font-family: "Onest";
+  src: url("fonts/onest-latin.woff2") format("woff2");
+  font-weight: 100 900;
+}
 :root {
   color-scheme: dark;
-  --surface: #222327;
-  --ink: #f4f4f5;
-  --muted: #afb1b9;
-  --line: #ffffff22;
-  --key: #ffffff14;
-  --listen: #77dabb;
-  --work: #90bdff;
-  --warn: #f2c063;
+  --surface: #09080f;
+  --ink: #f5f3ff;
+  --muted: #b3adc9;
+  --line: #2c2840;
+  --key: #1a1726;
+  --listen: #5ffbf1;
+  --work: #4ea8ff;
+  --warn: #ffb27a;
   --stop: #ff8d85;
-}
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --surface: #ffffff;
-    --ink: #191a1e;
-    --muted: #64666e;
-    --line: #00000020;
-    --key: #0000000a;
-    --listen: #14805d;
-    --work: #1866c1;
-    --warn: #8d5400;
-    --stop: #b32b27;
-  }
 }
 html,
 body {
@@ -40,7 +31,7 @@ body {
   padding: 10px;
   box-sizing: border-box;
   font:
-    13px "Segoe UI Variable",
+    13px "Onest",
     "Segoe UI",
     sans-serif;
   user-select: none;
@@ -52,10 +43,10 @@ body {
   width: 100%;
   min-height: 56px;
   box-sizing: border-box;
-  padding: 9px 12px 9px 14px;
+  padding: 8px 18px 8px 8px;
   background: var(--surface);
   color: var(--ink);
-  border-radius: 14px;
+  border-radius: 28px;
   box-shadow:
     inset 0 0 0 1px var(--line),
     0 4px 14px #0000002e;
@@ -69,11 +60,14 @@ body {
   opacity: 1;
   transform: none;
 }
-svg {
+img {
   flex: none;
-  width: 22px;
-  height: 22px;
-  fill: currentColor;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  background: var(--key);
+  border-radius: 50%;
 }
 div {
   flex: 1;
@@ -98,11 +92,9 @@ b {
 }
 .listen #dot {
   background: var(--listen);
-  animation: breathe 1.4s ease-in-out infinite;
 }
 .work #dot {
   background: var(--work);
-  animation: breathe 0.9s ease-in-out infinite;
 }
 .done #dot {
   background: var(--listen);
@@ -113,16 +105,7 @@ b {
 .error #dot {
   background: var(--stop);
 }
-@keyframes breathe {
-  50% {
-    opacity: 0.35;
-    transform: scale(0.8);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  #dot {
-    animation: none !important;
-  }
   #card {
     transition: none;
   }
@@ -139,7 +122,7 @@ b {
 kbd {
   flex: none;
   font:
-    11px "Segoe UI Variable",
+    11px "Onest",
     "Segoe UI",
     sans-serif;
   color: var(--muted);

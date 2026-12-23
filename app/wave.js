@@ -1,4 +1,4 @@
-// The voice shape: a mountain ridge that rises with the real microphone level.
+// The mountain skyline of the setup screens.
 const hash = (n) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
@@ -21,6 +21,8 @@ function ridge(x, seed) {
   }
   return value;
 }
+// The voice: six bars that rise with the real microphone level.
+const bars = [0.44, 0.7, 0.9, 0.62, 0.82, 0.38];
 function drawWave(canvas, level, time) {
   const ratio = Math.min(2, devicePixelRatio) || 1;
   const { clientWidth: width, clientHeight: height } = canvas;
@@ -30,54 +32,62 @@ function drawWave(canvas, level, time) {
     canvas.height = Math.round(height * ratio);
   }
   const context = canvas.getContext("2d");
-  const style = getComputedStyle(canvas);
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, width, height);
-  const base = height - 1.5;
-  for (const [name, alpha, pace, stretch] of [
-    ["--color-ice", 0.35, 1.7, 1.12],
-    ["--color-text", 0.95, 1, 0.85],
-  ]) {
-    context.beginPath();
-    context.moveTo(0, base);
-    for (let x = 0; x <= width; x += 2) {
-      const edge = Math.sin((Math.PI * x) / width);
-      const peak = ridge((x / width) * 4.5 + time / (900 * pace), 5 + pace * 9);
-      context.lineTo(
-        x,
-        base - edge * (2 + peak * level * 23 * (height / 26)) * stretch,
-      );
-    }
-    context.lineTo(width, base);
-    context.closePath();
-    context.globalAlpha = alpha;
-    context.fillStyle = style.getPropertyValue(name);
-    context.fill();
-  }
-  context.globalAlpha = 1;
+  context.strokeStyle =
+    getComputedStyle(canvas).getPropertyValue("--color-ice");
+  context.lineCap = "round";
+  const thick = Math.min(4, width / 14);
+  context.lineWidth = thick;
+  context.beginPath();
+  bars.forEach((tall, i) => {
+    const x = thick / 2 + ((width - thick) * i) / (bars.length - 1);
+    const sway = 0.72 + 0.28 * Math.sin(time / (95 + i * 13) + i * 1.9);
+    const half = Math.max(
+      0.5,
+      ((height - thick) / 2) * tall * Math.min(1, level * 1.5) * sway,
+    );
+    context.moveTo(x, height / 2 - half);
+    context.lineTo(x, height / 2 + half);
+  });
+  context.stroke();
 }
-// Draws only while the canvas is on screen. Levels arrive with the audio.
+// Draws only while the canvas is on screen and somebody speaks. Levels arrive
+// with the audio.
 class Wave {
   constructor(canvas) {
     this.canvas = canvas;
     this.level = this.target = 0;
+    this.on = false;
     this.still = matchMedia("(prefers-reduced-motion: reduce)");
   }
   set(level) {
     this.target = Math.max(0, Math.min(1, level));
+    if (this.on && this.target > 0.04) this.run();
   }
   start() {
+    if (this.on) return;
+    this.on = true;
+    this.run();
+  }
+  run() {
     if (this.frame) return;
     const step = (time) => {
       this.level += (this.target - this.level) * 0.22;
-      drawWave(this.canvas, this.level, this.still.matches ? 0 : time);
-      this.frame = requestAnimationFrame(step);
+      const quiet = this.level < 0.04 && this.target < 0.04;
+      drawWave(
+        this.canvas,
+        quiet ? 0 : this.level,
+        this.still.matches ? 0 : time,
+      );
+      this.frame = quiet ? null : requestAnimationFrame(step);
     };
     this.frame = requestAnimationFrame(step);
   }
   stop() {
     cancelAnimationFrame(this.frame);
     this.frame = null;
+    this.on = false;
     this.level = this.target = 0;
   }
 }

@@ -48,6 +48,19 @@ test("a slow start isn't thrown away: the second read gets its answer", async (t
   assert.equal(all.length, 1);
 });
 
+test("the reader says whether its next answer is quick", async (t) => {
+  const { all, reader } = helpers(t);
+  assert.equal(reader.ready(), false);
+  const first = reader.query({ n: 1 }, undefined, 500);
+  assert.equal(reader.ready(), false, "starting");
+  await delay(5);
+  await all[0].answer(1);
+  await first;
+  assert.equal(reader.ready(), true);
+  reader.stop();
+  assert.equal(reader.ready(), false);
+});
+
 test("a cancelled read leaves the reader running for the next one", async (t) => {
   const { all, reader } = helpers(t);
   const cancelled = new AbortController();

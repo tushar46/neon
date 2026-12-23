@@ -69,6 +69,8 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     // How often Neon looks before the address bar is open after Ctrl+L.
     bar: false,
     late: 0,
+    // Neon's control reader is still starting.
+    cold: false,
     frame: () =>
       "data:image/jpeg;base64," +
       Buffer.from(
@@ -283,6 +285,7 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     "./controls/windows": {
       tabReader: () => ({
         prepare() {},
+        ready: () => !state.cold,
         // A page that is still loading lets the address bar open late.
         read: async (probe) => ({
           tabs: [],
@@ -578,6 +581,13 @@ test("a page that is still loading never swallows the next address", async (t) =
   await pc.say("Search YouTube for lofi beats", "");
   assert.deepEqual(pc.keys, ["primary+l"]);
   assert.deepEqual(pc.started, [["--new-tab", url]]);
+  // Nobody waits for a reader that has yet to start.
+  pc.started.length = pc.keys.length = 0;
+  pc.cold = true;
+  await pc.say("Search YouTube for lofi beats", "");
+  assert.deepEqual(pc.keys, ["primary+l", url, "enter"]);
+  assert.deepEqual(pc.started, []);
+  pc.cold = false;
   // The AI hears what happened to its own steps.
   pc.keys.length = 0;
   await pc.say("Take me to the page with my orders", [

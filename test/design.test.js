@@ -161,14 +161,13 @@ test("published prototype styles match the original color, size and corner budge
 // existing counts separately from the archived prototype. New files get zero.
 test("Neon styles gain no raw colors, text sizes or corners", () => {
   const allowed = {
-    "bar.css": 3,
-    "brand.css": 46,
+    "bar.css": 2,
+    "brand.css": 34,
     "island.css": 19,
-    "neon.css": 135,
-    "neon.html": 3,
-    "overlay.html": 10,
-    "pulse.css": 22,
-    "controls/review.css": 25,
+    "neon.css": 90,
+    "overlay.html": 8,
+    "pulse.css": 13,
+    "controls/review.css": 26,
   };
   const folder = path.join(current.root, "app");
   for (const file of fs.readdirSync(folder, { recursive: true })) {

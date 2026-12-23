@@ -79,10 +79,10 @@ app
       );
     };
     await check("document.getElementById('taskStorage').textContent.length>0");
-    await run("document.querySelector('[data-tab=tasks]').click()");
-    await check("!document.getElementById('tasks').hidden");
+    await run("document.querySelector('[data-part=tasks]').click()");
+    await check("!document.getElementById('part-tasks').hidden");
     await check(
-      "document.getElementById('tasks').scrollWidth<=document.getElementById('tasks').clientWidth && document.querySelector('aside').scrollHeight<=innerHeight",
+      "document.getElementById('part-tasks').scrollWidth<=document.getElementById('part-tasks').clientWidth && document.querySelector('nav').scrollHeight<=innerHeight",
     );
     if (process.argv.includes("--capture")) {
       await new Promise((resolve) => setTimeout(resolve, 350));

@@ -1,31 +1,11 @@
 const $ = (id) => document.getElementById(id),
   all = (q) => document.querySelectorAll(q);
-const icons = {
-  tasks: "M4 6l2 2 4-4M4 16l2 2 4-4M13 6h8M13 16h8",
-  home: "M3 10 12 3 21 10V21H15V14H9V21H3Z",
-  mic: "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v4",
-  link: "M9 14l6-6M7 10l-2 2a5 5 0 0 0 7 7l2-2M10 7l2-2a5 5 0 0 1 7 7l-2 2",
-  clock: "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v5l4 2",
-  float: "M2 5h20v14H2ZM11 11h8v5h-8Z",
-  settings:
-    "M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
-  arrow: "M12 20V4M5 11l7-7 7 7",
-  spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM19 3v4M17 5h4",
-};
-for (const i of all("[data-icon]"))
-  i.innerHTML =
-    '<svg viewBox="0 0 24 24"><path d="' + icons[i.dataset.icon] + '"/></svg>';
-for (let i = 0; i < 5; i++) $("wave").append(document.createElement("b"));
+const line = new Line($("line"));
 pilot.level((value) => {
-  if (current.voice && !current.muted)
-    $("wave").style.setProperty(
-      "--signal",
-      String(Math.min(1, 0.08 + value * 1.4)),
-    );
+  if (current.voice && !current.muted) line.hear(value);
 });
 let modeChosen = false;
 let current = {},
-  heard = "",
   toastTimer,
   lab = false,
   dictating = false;
@@ -75,18 +55,29 @@ $("micInput").onchange = async () => {
   refreshMicrophones();
 };
 navigator.mediaDevices?.addEventListener("devicechange", () => {
-  if (!$("voice").hidden) refreshMicrophones();
+  if (!$("settings").hidden) refreshMicrophones();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopMicCheck();
 });
 window.addEventListener("pagehide", () => stopMicCheck());
 function tab(id) {
-  if (id !== "voice") stopMicCheck();
+  if (id !== "settings") stopMicCheck();
   else refreshMicrophones();
   for (const s of all("section")) s.hidden = s.id !== id;
-  for (const b of all("nav button"))
-    b.classList.toggle("selected", b.dataset.tab === id);
+  for (const b of all("nav button[data-tab]")) {
+    const here = b.dataset.tab === (id === "guide" ? "home" : id);
+    b.classList.toggle("selected", here);
+    if (here) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  if (id === "history") paintCommands();
+}
+function part(id) {
+  if (id !== "voice") stopMicCheck();
+  for (const p of all(".part")) p.hidden = p.id !== "part-" + id;
+  for (const b of all("[data-part]"))
+    b.setAttribute("aria-pressed", String(b.dataset.part === id));
 }
 function toast(msg) {
   $("toast").hidden = false;
@@ -97,8 +88,8 @@ function toast(msg) {
 function mode() {
   const live = $("mode").value === "live";
   $("modeInfo").textContent = live
-    ? "Say “Hey Neon, open Chrome” for a shortcut. For AI, say “Hey Neon” and wait for Listening. Your provider can receive audio and primary screen images. Charges may apply."
-    : "Only the listed commands run. No cloud audio. After 30 seconds of silence, say Hey Neon again.";
+    ? "Say “Hey Neon”, wait for the chime, then talk. Your AI hears you and sees the screen, which can cost money."
+    : "Only built-in commands run, and no audio leaves this PC. It rests after 30 seconds of silence.";
 }
 function paintUpdate(d) {
   const { phase, version, percent } = d.update || {};
@@ -149,6 +140,7 @@ function paintUpdate(d) {
     "Neon " +
     (version || d.version) +
     (hints[phase] ? " · " + hints[phase] : "");
+  $("versionInfo").textContent = "This is Neon " + d.version + ".";
   $("daily").checked = d.daily && d.packaged;
   $("daily").parentElement.hidden = !d.packaged;
 }
@@ -157,30 +149,340 @@ $("upgrade").onclick = () => {
   return version ? action("install", version) : action("scan");
 };
 $("daily").onchange = () => action("daily", $("daily").checked);
+const asks = {
+  all: "Clicks and keys",
+  clicks: "Clicks",
+  never: "Only the risky ones",
+  matters: "Sensitive actions",
+};
+const themeNames = { dark: "Dark", light: "Light" };
+const seconds = (ms) => (Math.max(0, ms) / 1000).toFixed(1) + " s";
+// Commands of this session, newest last. The app keeps none of it on disk.
+const commands = new Map();
+let opened = 0,
+  onlyBad = false,
+  heardAt = 0,
+  restTimer,
+  clockTimer;
+const bad = (c) =>
+  c.done && ["failed", "notice", "note", "paused", "missed"].includes(c.state);
+const took = (c) => c.hear + c.decide + c.act;
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const sample = [
+  ["Hears you", "Until your last word"],
+  ["Decides", "Simple things need no AI"],
+  ["Does it", "Step by step, on your PC"],
+  ["Checks it", "And tells you if it isn't sure"],
+];
+function paintFacts(d) {
+  const say = (id, text) => ($(id).querySelector("b").textContent = text || "");
+  say("factWake", d.wake === "off" ? "Turn on" : "On");
+  say("factMouse", d.backgroundMode ? "Stays yours" : "Shows you the way");
+  $("factAds").hidden = d.skipAds === undefined;
+  say("factAds", d.skipAds ? "Skipped for you" : "Not skipped");
+  say("factAsk", asks[d.review]);
+  say("factBar", d.barVisible ? "On" : "Off");
+}
+// What Neon is doing, in one word for the line and the headline.
+function phaseOf(d, { listening }) {
+  const c = d.command;
+  if (d.startingMic || lab) return "thinking";
+  if (c && !c.done && (d.active || c.steps.length)) {
+    if (c.steps.length) return "doing";
+    return d.voice && performance.now() - heardAt < 700
+      ? "listening"
+      : "thinking";
+  }
+  if (c?.done && !bad(c) && c.state !== "stopped" && fresh(c)) return "done";
+  return listening && !d.muted ? "listening" : "idle";
+}
+// A result stays on Home for a few seconds.
+const fresh = (c) => Date.now() - (c.from + took(c)) < 8000;
+const wants = { failed: 1, notice: 1, paused: 1, missed: 1, note: 1 };
+function paintHome(d, sound) {
+  const c = d.command,
+    { wake, listening } = sound;
+  if (d.kind === "heard") heardAt = performance.now();
+  if (c) commands.set(c.id, c);
+  if (commands.size > 60) commands.delete(commands.keys().next().value);
+  const phase = phaseOf(d, sound);
+  const step = c?.steps.at(-1);
+  const trouble = c?.done && wants[c.state] && fresh(c);
+  const total =
+    d.planProgress?.total || Math.max(3, Math.min(8, (c?.count || 0) + 1));
+  line.show(
+    phase,
+    phase === "doing"
+      ? {
+          total,
+          done: d.planProgress
+            ? d.planProgress.completed || 0
+            : Math.min(c.count, total - 1) - 1,
+        }
+      : undefined,
+  );
+  $("line").setAttribute(
+    "aria-label",
+    {
+      idle: "Neon is resting",
+      listening: "The line follows your voice",
+      thinking: "The line coils while Neon thinks",
+      doing: "The line fills up step by step",
+      done: "The line is a tick",
+    }[phase],
+  );
+  const wakes = d.wake === "awake" ? "Go ahead" : "Say “Hey Neon”";
+  const headline = d.startingMic
+    ? "Starting voice"
+    : d.muted
+      ? "Muted"
+      : lab
+        ? "Testing Neon lab"
+        : trouble
+          ? {
+              paused: "Paused",
+              missed: "Didn’t catch that",
+              note: "Please check this",
+            }[c.state] || "That didn’t work"
+          : {
+              idle: wake ? wakes : "Ready when you are",
+              listening: "Listening",
+              thinking: "Got it",
+              doing: capital(step?.name || "Working"),
+              done:
+                c?.state === "done" && c.result && c.result !== "Done"
+                  ? c.result.slice(0, 90)
+                  : c?.state === "reply"
+                    ? "Here you go"
+                    : "Done",
+            }[phase];
+  const said = c?.text ? "“" + c.text + "”" : "";
+  const sub = d.startingMic
+    ? "Wait for the microphone to turn on."
+    : d.muted
+      ? "Nothing you say reaches the AI. Tap Space once to unmute."
+      : trouble
+        ? c.result || said
+        : phase === "done"
+          ? (c.state === "reply" ? c.result + " " : "") +
+            "Took " +
+            seconds(took(c)) +
+            "."
+          : phase === "listening"
+            ? (c && !c.done && said) || "Go ahead, in English, Hindi or both."
+            : phase === "idle"
+              ? wake
+                ? "Speak in English, Hindi or both. Neon does it on your PC."
+                : "Press the mic or type. English, Hindi or both."
+              : said;
+  if ($("state").textContent !== headline) $("state").textContent = headline;
+  if ($("hint").textContent !== sub) $("hint").textContent = sub;
+  $("status").textContent = d.startingMic
+    ? "Microphone starting"
+    : d.muted
+      ? "Microphone muted"
+      : listening
+        ? "Microphone on"
+        : wake
+          ? "Listening for Hey Neon on this PC"
+          : phase === "doing" || phase === "thinking"
+            ? d.backgroundMode
+              ? "Working in the background"
+              : "Working"
+            : "Ready";
+  $("dot").className = trouble ? "warn" : phase;
+  $("stop").hidden = !(d.active || wake || listening || lab || d.startingMic);
+  paintFlow(c, phase);
+  // Come back to rest once the result has been read.
+  clearTimeout(restTimer);
+  if (c?.done && fresh(c))
+    restTimer = setTimeout(() => paintHome(current, current.sound), 8100);
+  else if (phase === "listening" && c && !c.done)
+    restTimer = setTimeout(() => paintHome(current, current.sound), 750);
+  d.sound = sound;
+  clearInterval(clockTimer);
+  if (c && !c.done && !document.hidden && ["doing", "thinking"].includes(phase))
+    clockTimer = setInterval(tickClock, 200);
+  if (!$("history").hidden) paintCommands();
+}
+function tickClock() {
+  const c = current.command;
+  if (!c || c.done || document.hidden) return clearInterval(clockTimer);
+  $("clock").textContent = seconds(Date.now() - c.from);
+}
+let flowKey;
+function paintFlow(c, phase) {
+  const running = c && !c.done;
+  $("panelTitle").textContent = !c
+    ? "How a command runs"
+    : running
+      ? "Happening now"
+      : "What Neon did";
+  $("clock").textContent = !c || running ? "" : seconds(took(c));
+  $("after").hidden = !c?.done || !c.text || c.text === "A private request";
+  const key = c
+    ? [c.id, c.state, c.count, c.text, c.done, phase === "listening"].join("/")
+    : "none";
+  if (key === flowKey) return;
+  flowKey = key;
+  const list = $("flow");
+  list.replaceChildren();
+  const add = (name, how, time, state) => {
+    const item = node(list, "li", "", state);
+    node(item, "i");
+    const about = node(item, "div");
+    node(about, "b", capital(name));
+    if (how) node(about, "small", how);
+    node(item, "time", time);
+  };
+  if (!c) {
+    for (const [name, how] of sample) add(name, how, "", "ok");
+    return;
+  }
+  const decided = c.steps.length || c.done;
+  add(
+    phase === "listening"
+      ? "Hearing you"
+      : c.hear || c.from !== c.at
+        ? "Heard you"
+        : "You asked",
+    c.text,
+    c.hear ? seconds(c.hear) : "",
+    c.text ? "ok" : "now",
+  );
+  if (c.decide > 80 || !decided)
+    add(
+      decided ? "Decided what to do" : "Deciding what to do",
+      "",
+      decided ? seconds(c.decide) : "",
+      decided ? "ok" : phase === "listening" ? "" : "now",
+    );
+  if (c.count > c.steps.length)
+    add(c.count - c.steps.length + " earlier steps", "", "", "ok");
+  c.steps.forEach((step, i) => {
+    const last = i === c.steps.length - 1;
+    add(
+      step.name,
+      "",
+      step.ms == null ? "" : seconds(step.ms),
+      last && running ? "now" : last && bad(c) ? "bad" : "ok",
+    );
+  });
+  if (c.done && bad(c)) add(c.result || "Stopped", "", "", "bad");
+  list.lastChild.scrollIntoView({ block: "nearest" });
+}
+const reasons = {
+  failed: "This one did not work. Try it again, or say it another way.",
+  notice: "Neon stopped here and needs you.",
+  note: "Neon did it but could not be sure of the result. Have a look.",
+  paused: "It paused because you took over, or the screen changed.",
+  missed: "Neon did not hear a clear command.",
+  stopped: "You stopped it.",
+  reply: "Your AI answered this one.",
+  done: "Finished.",
+};
+function paintCommands() {
+  const list = $("commands");
+  const rows = [...commands.values()]
+    .filter((c) => c.text || c.steps.length)
+    .filter((c) => !onlyBad || bad(c))
+    .reverse();
+  $("noCommands").hidden = !!rows.length;
+  $("noCommands").textContent = onlyBad
+    ? "Nothing needs a look."
+    : "Nothing yet. Say or type a command and it shows up here.";
+  const most = Math.max(4000, ...rows.map(took));
+  const key = JSON.stringify([rows, opened, onlyBad]);
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
+  list.replaceChildren();
+  for (const c of rows) {
+    const item = node(list, "li");
+    const row = node(item, "button", "", "command");
+    row.setAttribute("aria-expanded", String(opened === c.id));
+    row.onclick = () => {
+      opened = opened === c.id ? 0 : c.id;
+      paintCommands();
+    };
+    node(
+      row,
+      "time",
+      new Date(c.at).toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    );
+    const about = node(row, "span", "", "what");
+    node(about, "b", capital(c.text || "Voice command"));
+    node(
+      about,
+      "small",
+      c.done ? c.result || "Done" : "Working on it",
+      bad(c) ? "bad" : "",
+    );
+    const chart = node(row, "svg", "", "chart");
+    let x = 0;
+    for (const name of ["hear", "decide", "act"]) {
+      const wide = (c[name] / most) * 300;
+      if (wide < 1) continue;
+      const bar = node(chart, "rect", "", name);
+      for (const [k, v] of Object.entries({
+        x,
+        y: 0,
+        width: Math.max(8, wide - 3),
+        height: 8,
+        rx: 4,
+      }))
+        bar.setAttribute(k, v);
+      x += Math.max(11, wide);
+    }
+    node(row, "b", c.done ? seconds(took(c)) : "…", "total");
+    if (opened !== c.id) continue;
+    const more = node(item, "div", "", "more");
+    const text = node(more, "div");
+    node(
+      text,
+      "small",
+      (c.hear ? "Hearing " + seconds(c.hear) + ", deciding " : "Deciding ") +
+        seconds(c.decide) +
+        ", doing " +
+        seconds(c.act),
+    );
+    node(text, "p", reasons[c.state] || "Still running.");
+    const steps = node(text, "ol");
+    for (const step of c.steps)
+      node(
+        steps,
+        "li",
+        capital(step.name) + (step.ms ? " · " + seconds(step.ms) : ""),
+      );
+    if (!c.text || c.text === "A private request") continue;
+    const pair = node(more, "div", "", "pair");
+    control(pair, "Do it again", () => action("send", c.text));
+    control(pair, "Change the words", () => rewrite(c.text));
+  }
+}
+function rewrite(text) {
+  tab("home");
+  $("prompt").value = text;
+  $("prompt").focus();
+  $("prompt").select();
+}
+$("again").onclick = () => action("send", current.command.text);
+$("wrong").onclick = () => rewrite(current.command.text);
+for (const b of all("[data-show]"))
+  b.onclick = () => {
+    onlyBad = b.dataset.show === "bad";
+    for (const other of all("[data-show]"))
+      other.setAttribute("aria-pressed", String(other === b));
+    paintCommands();
+  };
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && current.sound) paintHome(current, current.sound);
+});
 function paint(d) {
   paintUpdate(d);
   if (d.studio) paintTasks(d.studio);
-  const plan = d.planProgress;
-  $("taskPlan").hidden = !plan;
-  if (plan) {
-    $("planIndex").textContent =
-      (plan.stopped
-        ? "Stopped · Confirmed "
-        : plan.running
-          ? "Step "
-          : "Done · ") +
-      (plan.stopped ? plan.completed : plan.index) +
-      " / " +
-      plan.total;
-    $("planAction").textContent = plan.title;
-    $("planBar").max = plan.total;
-    $("planBar").value = plan.completed ?? plan.index - 1;
-    $("taskPlan").dataset.phase = plan.stopped
-      ? "stopped"
-      : plan.running
-        ? "working"
-        : "complete";
-  }
   $("routine").checked = d.review === "never";
   $("routine").disabled = !!d.active;
   $("spaceCard").hidden = !d.spaceSupported;
@@ -191,7 +493,7 @@ function paint(d) {
       : "Control + Space is busy. Check Keyboard Shortcuts → Input Sources in macOS, then restart Neon. " +
         (d.shortcut
           ? "Current shortcut · " + d.shortcut
-          : "Use Floating bar in the sidebar.");
+          : "Use Floating bar on Home.");
   $("desktopCard").hidden = d.provider === "minicpm";
   $("pointerCard").hidden = d.smartMouse === undefined;
   $("backgroundRow").hidden = d.backgroundMode === undefined;
@@ -241,7 +543,10 @@ function paint(d) {
   $("analyticsCard").hidden = !d.analyticsSupported;
   $("analytics").checked = !!d.analyticsEnabled;
   current = d;
-  if (d.kind === "micInput") tab("voice");
+  if (d.kind === "micInput") {
+    tab("settings");
+    part("voice");
+  }
   const names = {
     gemini: "Gemini Live",
     api: "OpenAI Realtime",
@@ -250,31 +555,21 @@ function paint(d) {
     google: "Google Gemini",
     routerlive: "Gemini via OpenRouter",
     custom: "Custom endpoint",
-    local: "Local commands",
+    local: "No AI connected yet",
   };
-  $("model").textContent = $("provider").textContent =
-    names[d.provider] || d.provider;
+  $("provider").textContent = names[d.provider] || d.provider;
   $("detail").textContent = d.configured
     ? (d.model || "Default model") +
       " · " +
       (d.direct
         ? "Direct voice available"
         : "Text and screenshots · Local dictation")
-    : "No API key required for built-in commands.";
-  $("hotkey").textContent = d.shortcut || "Use the sidebar";
-  for (const button of all('[data-op="bar"]')) {
-    button.setAttribute("aria-pressed", String(!!d.barVisible));
-    button.title = d.barVisible ? "Hide floating bar" : "Show floating bar";
-  }
-  $("review").textContent =
-    "Approvals: " +
-    ({
-      all: "Clicks & keys",
-      clicks: "Clicks",
-      never: "Never (hands-free)",
-      matters: "Sensitive actions",
-    }[d.review] || "Settings");
-  $("hands").hidden = d.review !== "never";
+    : "Built-in commands work without one. Add an AI for everything else.";
+  $("hotkey").textContent = d.shortcut ? "Shortcut: " + d.shortcut + "." : "";
+  $("barToggle").setAttribute("aria-pressed", String(!!d.barVisible));
+  $("barToggle").textContent = d.barVisible ? "Hide" : "Show";
+  $("review").textContent = asks[d.review] || "Choose";
+  paintFacts(d);
   // Hey Neon and local dictation use Windows speech; the lab test needs
   // the developer's Python environment.
   for (const el of all("[data-windows]")) el.hidden = d.windows === false;
@@ -291,7 +586,9 @@ function paint(d) {
     mode();
   }
   for (const b of all("[data-theme]"))
-    b.classList.toggle("selected", d.theme === b.dataset.theme);
+    b.setAttribute("aria-pressed", String(d.theme === b.dataset.theme));
+  $("flip").title = "Theme: " + (themeNames[d.theme] || "Same as Windows");
+  $("flip").setAttribute("aria-label", $("flip").title);
   if (d.kind === "lab") lab = true;
   if (d.kind === "dictating") dictating = true;
   if (["stop", "error", "done", "dictated"].includes(d.kind)) {
@@ -319,67 +616,7 @@ function paint(d) {
           (d.packagedSpeech
             ? ""
             : " This build has no bundled Whisper. You can still type.");
-  $("privacy").textContent = d.startingMic
-    ? "Mic starting"
-    : d.muted
-      ? "Mic muted · Tap Space to unmute"
-      : listening
-        ? "Mic on · Listening"
-        : wake
-          ? "Mic on · Hey Neon"
-          : "Mic off";
-  $("privacy").classList.toggle("on", wake || listening);
-  $("state").textContent = d.startingMic
-    ? "Starting voice…"
-    : d.muted
-      ? "Muted"
-      : lab
-        ? "Testing Neon lab"
-        : listening
-          ? "I’m listening…"
-          : d.active
-            ? "Working…"
-            : wake
-              ? "Say “Hey Neon”"
-              : "What shall we do today?";
-  // Parking the bar to capture a frame triggers a visibility sync. Keep the
-  // live transcript through that repaint, and clear it with the turn.
-  if (
-    !d.voice ||
-    d.muted ||
-    [
-      "reply",
-      "done",
-      "missed",
-      "paused",
-      "stop",
-      "error",
-      "ended",
-      "notice",
-    ].includes(d.kind)
-  )
-    heard = "";
-  else if (d.kind === "heard") heard = d.text;
-  $("hint").textContent = d.startingMic
-    ? "Wait for the microphone to turn on."
-    : d.muted
-      ? "Nothing you say reaches the AI. Tap Space once to unmute."
-      : lab
-        ? "Scripted offline session"
-        : d.voice
-          ? "Voice and screen sharing active"
-          : dictating
-            ? "Speak one English command."
-            : d.wake === "awake"
-              ? "Try “open calculator” or “scroll down”."
-              : wake
-                ? d.wake === "armed"
-                  ? "Wake to start AI voice and screen sharing."
-                  : "Follow up within 30 seconds without repeating Hey Neon."
-                : "Speak naturally or type a task.";
-  $("wave").classList.toggle("active", !!(listening || d.active || lab));
-  $("wave").classList.toggle("liveInput", !!d.voice);
-  if (!d.voice || d.muted) $("wave").style.removeProperty("--signal");
+  paintHome(d, { wake, listening });
   const micModel =
     d.provider === "chatgpt" &&
     d.direct &&
@@ -391,14 +628,11 @@ function paint(d) {
       : "Dictate one English command";
   if (micModel && micModel !== d.model)
     $("detail").textContent = "Text: " + d.model + " · Voice: " + micModel;
-  for (const b of all("[data-start]"))
-    b.textContent = wake ? "Turn off Hey Neon" : "Enable “Hey Neon”";
+  for (const b of all(".pill[data-start]"))
+    b.textContent = wake ? "Turn off" : "Turn on";
   $("mode").disabled = wake;
   $("liveReplies").checked = d.liveReplies !== false;
-  if (heard) $("hint").textContent = "Heard · " + heard;
   if (d.kind === "heard") return;
-  if (d.kind === "dictating" && d.text.startsWith("Say your"))
-    $("hint").textContent = d.text;
   if (d.text) {
     const message =
       d.kind === "done" && d.text === "Done" ? "Task completed ✓" : d.text;
@@ -410,7 +644,6 @@ function paint(d) {
     row.append(time);
     $("feed").prepend(row);
     if ($("feed").children.length > 60) $("feed").lastChild.remove();
-    $("latest").textContent = message + "  ›";
     if (d.kind === "error" || d.text.startsWith("Try open")) toast(d.text);
   }
 }
@@ -456,9 +689,34 @@ pilot.transcript((s) => {
   $("prompt").focus();
 });
 for (const b of all("[data-tab]")) b.onclick = () => tab(b.dataset.tab);
+for (const b of all("[data-part]")) b.onclick = () => part(b.dataset.part);
+for (const b of all("[data-goto]"))
+  b.onclick = () => {
+    tab("settings");
+    part(b.dataset.goto);
+  };
 for (const b of all("[data-op]")) b.onclick = () => action(b.dataset.op);
 for (const b of all("[data-theme]"))
   b.onclick = () => action("theme", b.dataset.theme);
+// Dark, light, then whatever Windows uses.
+$("flip").onclick = () => {
+  const order = ["dark", "light", "system"];
+  action("theme", order[(order.indexOf(current.theme) + 1) % order.length]);
+};
+function effects(value) {
+  line.effects = value;
+  line.slow = 0;
+  line.wake();
+  for (const b of all("[data-effects]"))
+    b.setAttribute("aria-pressed", String(b.dataset.effects === value));
+}
+for (const b of all("[data-effects]"))
+  b.onclick = () => {
+    localStorage.setItem("effects", b.dataset.effects);
+    effects(b.dataset.effects);
+  };
+const savedEffects = localStorage.getItem("effects");
+effects(["full", "light"].includes(savedEffects) ? savedEffects : "auto");
 for (const b of all("[data-text]"))
   b.onclick = () => {
     tab("home");
@@ -470,8 +728,9 @@ for (const b of all("[data-start]"))
   b.onclick = () => {
     if (current.wake !== "off") return action("stop");
     if ($("mode").value === "live" && !current.direct) {
-      toast("Select a direct voice model first.");
-      tab("models");
+      toast("Choose an AI with live voice first.");
+      tab("settings");
+      part("ai");
       return;
     }
     $("consent").textContent =
@@ -537,7 +796,9 @@ $("copy").onclick = async () => {
 };
 $("clear").onclick = () => {
   $("feed").replaceChildren();
-  $("latest").textContent = "View activity";
+  commands.clear();
+  opened = 0;
+  paintCommands();
 };
 document.querySelector("form").onsubmit = async (e) => {
   e.preventDefault();
@@ -586,14 +847,16 @@ for (const [button, op, name, text] of [
   };
 }
 function node(parent, tag, text, style) {
-  const el = document.createElement(tag);
-  if (style) el.className = style;
+  const el = ["svg", "rect"].includes(tag)
+    ? document.createElementNS("http://www.w3.org/2000/svg", tag)
+    : document.createElement(tag);
+  if (style) el.setAttribute("class", style);
   if (text) el.textContent = text;
   parent.append(el);
   return el;
 }
 function control(parent, title, fn) {
-  const btn = node(parent, "button", title);
+  const btn = node(parent, "button", title, "pill");
   btn.onclick = async () => {
     btn.disabled = true;
     try {
@@ -607,7 +870,7 @@ function renderJob(el, j) {
   const { id, status } = j;
   const expanded = el.querySelector("details")?.open;
   el.replaceChildren();
-  const line = node(el, "div", "", "workRow");
+  const line = node(el, "div", "", "fields");
   node(line, "b", j.text);
   node(
     line,
@@ -632,7 +895,7 @@ function renderJob(el, j) {
       node(details, "small", item.url);
     }
   }
-  const buttons = node(el, "div", "", "workRow");
+  const buttons = node(el, "div", "", "fields");
   if (["ready", "partial"].includes(status)) {
     control(buttons, "Save report", () => studioAction("report", { id }));
     control(buttons, "Save slides", () => studioAction("slides", { id }));
@@ -649,7 +912,7 @@ function renderJob(el, j) {
   );
   if (j.document) {
     node(el, "p", "Saved in Documents · " + j.document.name);
-    const row = node(el, "div", "", "workRow");
+    const row = node(el, "div", "", "fields");
     const to = node(row, "input");
     to.type = "email";
     to.placeholder = "Recipient for attached file";
@@ -714,7 +977,7 @@ function paintTasks(data) {
     const area = $(container);
     area.replaceChildren();
     for (const { name, text } of items) {
-      const row = node(area, "div", "", "workRow savedRow");
+      const row = node(area, "div", "", "savedRow");
       const title = node(row, "div");
       node(title, "b", name);
       node(title, "p", text);

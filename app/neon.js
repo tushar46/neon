@@ -277,8 +277,8 @@ function start(adapter) {
   }
   // Fit the dashboard on small or scaled screens, centered in the work area.
   const area = require("electron").screen.getPrimaryDisplay().workArea;
-  const width = Math.min(1060, area.width - 48),
-    height = Math.min(738, area.height - 48);
+  const width = Math.min(1180, area.width - 48),
+    height = Math.min(780, area.height - 48);
   const w = new BrowserWindow({
     width,
     height,
@@ -288,7 +288,7 @@ function start(adapter) {
     minHeight: Math.min(600, height),
     show: false,
     skipTaskbar: !!adapter.trayOnly,
-    backgroundColor: "#090c16",
+    backgroundColor: "#09080f",
     autoHideMenuBar: true,
     title: "Neon",
     icon: path.join(__dirname, "../assets/neon.png"),
@@ -384,9 +384,11 @@ function start(adapter) {
       pulse.hide();
       return;
     }
-    // On a Mac with a notch the island already shows this.
+    // The floating bar, or the island on a Mac with a notch, already shows
+    // this.
     if (
       !w.isFocused() &&
+      !adapter.barShown?.() &&
       !adapter.island?.() &&
       [
         "voice",
@@ -580,7 +582,7 @@ function start(adapter) {
     }
     const id = generation;
     openingPage = true;
-    adapter.webCommand?.();
+    adapter.webCommand?.(text);
     try {
       // The site is open already: use that tab instead of a new one.
       const reused = await adapter.reusePage?.(dest);
@@ -592,12 +594,15 @@ function start(adapter) {
           ? "youtube"
           : "google";
         expires = Date.now() + 120000;
+        adapter.webEnded?.("done", "Opened " + lastSite + " in " + where);
         notify("done", "Opened " + lastSite + " in " + where);
         return "opened";
       }
     } catch {
-      if (id === generation)
+      if (id === generation) {
+        adapter.webEnded?.("failed", "The browser didn't open the page.");
         notify("error", "Browser action interrupted. Check the active window.");
+      }
     } finally {
       openingPage = false;
     }

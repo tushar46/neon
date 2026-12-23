@@ -52,8 +52,16 @@ sky.on("mark", (s) => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const tip = add("pointer");
     tip.innerHTML =
-      '<svg viewBox="0 0 26 30" width="26" height="30"><path d="M3 2L23 16 14 17 10 27Z" fill="#1364da" stroke="white" stroke-linejoin="round" stroke-width="2"/></svg>';
-    place(tip, -3, -2, 26, 30);
+      '<svg viewBox="0 0 30 34" width="30" height="34"><path d="M3 2 26 17.5 15.5 19.5 10 30z" fill="#09080f" stroke="#5ffbf1" stroke-linejoin="round" stroke-width="2.4"/></svg>';
+    if (s.name) {
+      const name = document.createElement("b");
+      name.textContent = s.name;
+      tip.append(name);
+      // Near the right edge the name stands on the other side.
+      const end = s.path.at(-1);
+      if (end && end.x > innerWidth - 270) tip.classList.add("left");
+    }
+    place(tip, -3, -2, 30, 34);
     tip.animate(
       s.path.map((p) => ({
         transform: "translate(" + p.x + "px," + p.y + "px)",

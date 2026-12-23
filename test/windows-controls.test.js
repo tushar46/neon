@@ -249,7 +249,7 @@ test(
         "$line = [Console]::ReadLine()",
         "[Console]::Error.WriteLine('reading input')\n$line = [Console]::ReadLine()",
       )
-      .replace(
+      .replaceAll(
         firstDesktopCall,
         `$writer.WriteLine([ActiveWindow].Name + ':' + $request.self)
 exit 0`,

@@ -206,7 +206,15 @@ function approve(
         ...panel.getBounds(),
         width,
         height: tall,
-        y: Math.round(Math.max(y, Math.min(top, y + height - tall))),
+        // Under the bar, or standing on the same line when that is too low.
+        y: Math.round(
+          Math.max(
+            y,
+            top + tall <= y + height
+              ? top
+              : (anchor?.bottom ?? y + height) - tall,
+          ),
+        ),
       });
       onVisible?.(true);
       panel.showInactive();
