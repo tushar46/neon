@@ -96,11 +96,12 @@ function paintUpdate(d) {
   const button = $("upgrade");
   const labels = {
     checking: "Checking…",
-    available: "Install & restart",
+    available: "Update now",
+    ready: "Restart now",
     downloading: "Downloading " + percent + "%",
     installing: "Restarting…",
-    waiting: "Restart to update",
-    manual: "View release ↗",
+    waiting: "Restart now",
+    manual: "Open the download page ↗",
     retry: "Retry install",
     offline: "Retry check",
   };
@@ -108,7 +109,8 @@ function paintUpdate(d) {
   const downloading = phase === "downloading";
   const box = $("updates");
   box.dataset.phase = phase || "idle";
-  button.setAttribute("aria-label", label);
+  // With an update in hand the round button only opens the card.
+  button.setAttribute("aria-label", version ? "Update to " + version : label);
   button.disabled = ["checking", "downloading", "installing"].includes(phase);
   button.classList.toggle("new", !!version && !button.disabled);
   const titles = {
@@ -116,38 +118,91 @@ function paintUpdate(d) {
     offline: "Could not connect",
     retry: "Update failed",
     waiting: "Ready to restart",
-    available: "Update available",
-    manual: "Manual update",
+    available: "Neon " + version + " is here",
+    ready: "Neon " + version + " is ready",
+    manual: "Neon " + version + " is here",
     checking: "Checking for updates…",
     installing: "Restarting Neon…",
     downloading: "Downloading update",
   };
   const hints = {
-    available: "Click to install and restart Neon.",
+    available: "Neon restarts once and keeps your settings.",
+    ready: "It installs when you are away, or when you close Neon.",
     current: "Click to check again.",
-    waiting: "End your session, then click to restart.",
-    downloading:
-      "Neon will restart after the download unless a session is active.",
+    waiting: "End your session first, then restart.",
+    downloading: "You can keep working.",
     offline: "Check your connection and click to retry.",
-    retry: "Click to retry the installation.",
-    manual: "Click to open the release page.",
+    retry: "Check your connection and try again.",
+    manual: "This copy of Neon can’t update itself.",
   };
   $("release").textContent = titles[phase] || label;
   $("updatePercent").textContent = downloading ? percent + "%" : "";
   $("updateBar").hidden = !downloading;
   $("updateBar").value = percent || 0;
-  $("updateHint").textContent =
-    "Neon " +
-    (version || d.version) +
-    (hints[phase] ? " · " + hints[phase] : "");
+  $("updateHint").textContent = version
+    ? hints[phase] || ""
+    : "Neon " + d.version + (hints[phase] ? " · " + hints[phase] : "");
+  const news = d.update?.news || [];
+  $("updateNews").hidden = !news.length;
+  if (news.length) newsList($("updateNews"), news, news.length > 1);
+  $("updateNow").hidden = !version || button.disabled;
+  $("updateNow").textContent = label;
+  $("autoInstall").checked = d.autoInstall;
+  $("autoInstall").parentElement.hidden = !d.packaged || !d.daily;
+  // Once after an update.
+  if (d.unread?.length && !shownNews && !dialog.open) {
+    shownNews = true;
+    openNews(d.unread, "New in Neon " + d.version);
+  }
   $("versionInfo").textContent = "This is Neon " + d.version + ".";
   $("daily").checked = d.daily && d.packaged;
   $("daily").parentElement.hidden = !d.packaged;
 }
+// The points of one or more releases, newest first. Always plain text.
+function newsList(box, news, names) {
+  const make = (tag, text) =>
+    Object.assign(document.createElement(tag), { textContent: text });
+  const key = JSON.stringify(news.map(({ version }) => version)) + !!names;
+  // A redraw while someone reads would jump back to the top.
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren(
+    ...news.flatMap(({ version, title, points }) => {
+      const list = document.createElement("ul");
+      for (const { name, text } of points) {
+        const item = document.createElement("li");
+        if (name) item.append(make("b", name));
+        if (text) item.append(make("span", text));
+        list.append(item);
+      }
+      return names
+        ? [make("h3", "Neon " + version + (title ? ": " + title : "")), list]
+        : [list];
+    }),
+  );
+}
+const newsDialog = $("newsDialog");
+let shownNews = false;
+function openNews(news, title) {
+  if (newsDialog.open || !news?.length) return;
+  $("newsTitle").textContent = title;
+  newsList($("newsList"), news, news.length > 1);
+  newsDialog.showModal();
+  $("newsList").scrollTop = 0;
+}
+$("showNews").onclick = () => openNews(current?.news, "What’s new in Neon");
+$("newsClose").onclick = () => newsDialog.close();
+newsDialog.onclose = () => current?.unread && action("seen");
+const installUpdate = () => action("install", current?.update?.version);
+$("updateNow").onclick = installUpdate;
+// With an update in hand the round button opens the card, where its news and
+// the install button are. Otherwise it looks for one.
 $("upgrade").onclick = () => {
-  const version = current?.update?.version;
-  return version ? action("install", version) : action("scan");
+  if (!current?.update?.version) return action("scan");
+  $("updateNow").focus();
 };
+$("autoInstall").onchange = () =>
+  action("autoInstall", $("autoInstall").checked);
 $("daily").onchange = () => action("daily", $("daily").checked);
 const asks = {
   all: "Clicks and keys",
@@ -807,7 +862,7 @@ document.querySelector("form").onsubmit = async (e) => {
     $("prompt").value = "";
 };
 document.onkeydown = (e) => {
-  if (e.key === "Escape" && !dialog.open) action("stop");
+  if (e.key === "Escape" && !dialog.open && !newsDialog.open) action("stop");
 };
 const studioAction = (op, data = {}) => action("studio", { op, ...data });
 function jobHint() {

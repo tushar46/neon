@@ -31,3 +31,15 @@ jobs:
             $t = [Convert]::ToBase64String($m.ToArray())
             for ($i = 0; $i -lt $t.Length; $i += 4000) { "PIC $($_.BaseName) " + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
           }
+  update:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm version 1.12.9 --no-git-tag-version
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - shell: pwsh
+        timeout-minutes: 8
+        run: ./scripts/zz-update.ps1

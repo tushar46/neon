@@ -162,6 +162,7 @@ const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { Updates } = require("./updates");
+const { between } = require("./news");
 const { permissions, requestMicrophone, OldAccess } = require("./permissions");
 const { compact, BarBounds } = require("./bar-bounds");
 const { Visibility, watchActiveWindow } = require("./visibility");
@@ -826,7 +827,26 @@ const updates = new Updates({
   shell,
   Notification,
   busy: () => busy || voice || reviewing() || hub?.occupied(),
-  beforeRestart: () => stop(),
+  // Someone with Neon in front may have an unfinished sentence in it.
+  idle: () =>
+    hub?.window.isFocused() || bar?.isFocused()
+      ? 0
+      : require("electron").powerMonitor.getSystemIdleTime(),
+  // The new version picks up where this one stops: Hey Neon keeps listening,
+  // and nothing comes to the front when nobody asked for the restart.
+  beforeRestart: (quiet = false) => {
+    write({
+      ...config,
+      resume: {
+        at: Date.now(),
+        version: updates.ready?.version,
+        quiet,
+        wake: hub?.waking() || undefined,
+        bar: !bar.isDestroyed() && bar.isVisible(),
+      },
+    });
+    stop();
+  },
   // The bar asks, so the answer is one of its two buttons.
   ask: async ({ title, text, action }) => {
     await show();
@@ -853,17 +873,43 @@ const updates = new Updates({
 let updateProgress = "";
 updates.changed = () => hub?.notify("updates");
 updates.downloaded = () => metrics.send("update_downloaded");
-updates.announce = (version) => {
+updates.announce = ({ version, news }) => {
   if (!Notification.isSupported()) return;
+  const names = (news?.[0]?.points || [])
+    .map(({ name }) => name)
+    .filter(Boolean)
+    .slice(0, 3);
   const notice = new Notification({
     title: "Neon " + version + " is available",
-    body: "Open Neon to review the update.",
+    body: names.length
+      ? "New: " + names.join(", ") + "."
+      : "Open Neon to review the update.",
   });
   notice.on("click", () => hub?.show());
   notice.show();
 };
 function scheduleUpdates() {
   updates.schedule(config.automaticUpdates !== false, () => updates.scan(true));
+  updates.automatic(
+    config.automaticUpdates !== false && config.installUpdates !== false,
+  );
+}
+// The notes that ship with Neon, and the ones this person has not read yet.
+const shipped = require("./news.json");
+let unread = null;
+function findUnread() {
+  const version = app.getVersion();
+  if (config.seenVersion === version) return;
+  // A first start has nothing to compare with.
+  if (!config.onboarded) return markRead();
+  unread = config.seenVersion
+    ? between(shipped, config.seenVersion, version)
+    : shipped.filter((entry) => entry.version === version);
+  if (!unread.length) markRead();
+}
+function markRead() {
+  unread = null;
+  write({ ...config, seenVersion: app.getVersion() });
 }
 // Name GitHub before the first daily check. The bar shows this only when it
 // has nothing else to say, so it comes back until someone answers.
@@ -905,7 +951,8 @@ function change(name, value) {
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
   write(next);
-  if (name === "automaticUpdates") scheduleUpdates();
+  if (name === "automaticUpdates" || name === "installUpdates")
+    scheduleUpdates();
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
   if (
@@ -5540,8 +5587,18 @@ else
       barReady = true;
       if (startedAtLogin && waylandOnly) return;
       if (!waylandOnly) {
+        // Set by an update just before it restarted Neon.
+        const { resume, ...rest } = config;
+        const back =
+          resume && Date.now() - resume.at < 15 * 60 * 1000 ? resume : null;
+        if (resume) write(rest);
+        // Still the old version: never restart again and again for it.
+        if (back && back.version !== app.getVersion())
+          updates.tried = back.version;
+        findUnread();
         hub = neon.start({
-          hidden: startedAtLogin,
+          hidden: startedAtLogin || !!back?.quiet,
+          resumeWake: back?.wake,
           trayOnly: process.platform === "win32" && config.show === "bar",
           toggleBar: () => toggle(true),
           studio: (data) => studio.command(data),
@@ -5662,6 +5719,8 @@ else
           scan: () => updates.scan(),
           install: (version) => updates.install(version),
           daily: (enabled) => change("automaticUpdates", enabled),
+          autoInstall: (enabled) => change("installUpdates", enabled),
+          markRead,
           state: () => ({
             barVisible:
               !bar.isDestroyed() && (bar.isVisible() || !!visibility.parked),
@@ -5673,6 +5732,9 @@ else
             update: updates.status || { phase: "idle" },
             version: updates.current,
             daily: config.automaticUpdates !== false,
+            autoInstall: config.installUpdates !== false,
+            news: shipped,
+            unread,
             packaged: app.isPackaged,
             configured: configured(),
             provider: configured() ? provider() : "local",
@@ -5778,7 +5840,7 @@ else
           });
         };
         hub.window.once("ready-to-show", () => {
-          if (!startedAtLogin) return revealBar();
+          if (back ? back.bar : !startedAtLogin) return revealBar();
           hub.window.once("show", revealBar);
           hub.window.once("restore", revealBar);
         });

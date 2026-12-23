@@ -72,6 +72,8 @@
               hidden
             ></progress>
             <div id="updateHint"></div>
+            <div id="updateNews" class="news" tabindex="0" hidden></div>
+            <button class="pill strong" id="updateNow" hidden></button>
           </div>
         </div>
       </div>
@@ -642,6 +644,22 @@
                 ><small id="versionInfo"></small></span
               ><input type="checkbox" class="switch" id="daily" />
             </label>
+            <label class="row">
+              <span class="what"
+                ><b>Install updates by itself</b
+                ><small
+                  >Downloads in the background. Installs when you have been away
+                  for 5 minutes, or when you close Neon.</small
+                ></span
+              ><input type="checkbox" class="switch" id="autoInstall" />
+            </label>
+            <div class="row">
+              <span class="what"
+                ><b>What’s new</b
+                ><small>What the last versions of Neon brought.</small></span
+              >
+              <button class="pill" id="showNews">Show</button>
+            </div>
             <div id="analyticsCard" hidden>
               <label class="row">
                 <span class="what"
@@ -877,6 +895,13 @@
       <div class="pair">
         <button class="pill" id="cancel">Not now</button>
         <button class="pill strong" id="allow">Turn on</button>
+      </div>
+    </dialog>
+    <dialog id="newsDialog" aria-labelledby="newsTitle">
+      <h2 id="newsTitle"></h2>
+      <div id="newsList" class="news" tabindex="0"></div>
+      <div class="pair">
+        <button class="pill strong" id="newsClose">Got it</button>
       </div>
     </dialog>
     <div id="toast" hidden role="status"></div>

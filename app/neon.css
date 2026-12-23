@@ -991,6 +991,61 @@ meter {
 #updateHint {
   margin-top: 4px;
 }
+#updateCard:has(.news:not([hidden])) {
+  width: 372px;
+}
+#updateNow {
+  margin-top: 14px;
+}
+/* What a version brings: the name first, then what it does. */
+.news {
+  color: var(--t2);
+  max-height: min(300px, 42vh);
+  overflow: auto;
+}
+#newsDialog {
+  width: 520px;
+}
+#newsList {
+  font-size: 14px;
+  margin: 16px -10px 0 0;
+  max-height: 54vh;
+  padding-right: 10px;
+}
+.news h3 {
+  color: var(--t1);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 18px 0 10px;
+}
+.news h3:first-child {
+  margin-top: 0;
+}
+.news ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.news li {
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+  padding: 11px 0;
+}
+#newsList ul:first-child li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+#updateNews {
+  margin-top: 12px;
+}
+.news b,
+.news span {
+  display: block;
+}
+.news b {
+  color: var(--t1);
+  font-weight: 600;
+}
 #updateBar {
   appearance: none;
   display: block;

@@ -33,6 +33,9 @@ fs.writeFileSync(
   JSON.stringify({
     automaticUpdates: false,
     onboarded: true,
+    // As if an update from 1.13.0 had just restarted Neon.
+    seenVersion: "1.13.0",
+    resume: { at: Date.now(), quiet: false, bar: true },
     autoListen: false,
     show: "both",
   }),
@@ -85,6 +88,19 @@ app.whenReady().then(async () => {
   const run = (code) => bar.webContents.executeJavaScript(code);
   const page = (code) => home.webContents.executeJavaScript(code);
   await until("the bar is on screen", () => bar.isVisible());
+  // What is new, once.
+  await until("the news of this version", () =>
+    page("document.getElementById('newsDialog').open"),
+  );
+  await picture("0-news");
+  await page("document.getElementById('newsClose').click()");
+  const saved = () =>
+    JSON.parse(fs.readFileSync(path.join(profile, "preferences.json"), "utf8"));
+  await until(
+    "the news is marked as read",
+    () => saved().seenVersion === app.getVersion(),
+  );
+  assert.equal(saved().resume, undefined);
   // The dashboard may open in front. The bar rests once nobody types in it.
   await until(
     "the first hint goes away and only the mark is left",

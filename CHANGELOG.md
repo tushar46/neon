@@ -9,6 +9,7 @@ All notable changes to Neon. Each version links to its release with the Windows 
 - The floating bar rests as a 64 px mark above the taskbar, opens around the same center and is moved by its mark (app/bar-bounds.js).
 - Nothing animates at rest. The dashboard used about 60% of a core on a machine without a graphics card, and now none.
 - Neon's pointer carries the name of what it is about to press. The corner message only shows while the bar is hidden.
+- Updates show their release notes in the app (app/news.js, `npm run news`) and can install themselves when nobody is at the PC (app/updates.js). A restart for an update keeps Hey Neon on. A version that fails to install is not tried again by itself.
 - CI: scripts/check-look.js starts the real app on Windows and checks the bar's place, size, dragging, a typed command and the CPU at rest.
 
 ## [1.13.0](https://github.com/tushar46/neon/releases/tag/v1.13.0) — understands how you really talk

@@ -14,6 +14,7 @@ const options = {
     ["blue", "cyan", "pink", "green", "amber"].includes(value),
   shareControls: flag,
   automaticUpdates: flag,
+  installUpdates: flag,
   reviewMode: (value) => ["matters", "all", "never"].includes(value),
   speed: (value) => ["", "priority", "ultrafast"].includes(value),
   pointerMode: (value) => value === pointerMode(value),

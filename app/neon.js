@@ -676,8 +676,11 @@ function start(adapter) {
       await adapter.setAnalytics(data);
       return state();
     }
-    if (op === "scan" || op === "install" || op === "daily") {
+    if (["scan", "install", "daily", "autoInstall", "seen"].includes(op)) {
       if (op === "daily" && typeof data === "boolean") adapter.daily(data);
+      if (op === "autoInstall" && typeof data === "boolean")
+        adapter.autoInstall(data);
+      if (op === "seen") adapter.markRead();
       if (op === "scan") await adapter.scan();
       if (op === "install" && typeof data === "string")
         await adapter.install(data);
@@ -806,6 +809,10 @@ function start(adapter) {
     // At login keep the real dashboard available without taking focus.
     else if (windows && !adapter.trayOnly) w.minimize();
     notify("ready", "Windows controller ready");
+    // Hey Neon was on before an update restarted the app.
+    const wake = windows && adapter.resumeWake;
+    if (wake === "local" || (wake === "live" && adapter.state().direct))
+      enableWake(wake === "live");
   });
   w.loadFile(path.join(__dirname, "neon.html"));
   const occupied = () =>
@@ -817,6 +824,7 @@ function start(adapter) {
     web,
     window: w,
     occupied,
+    waking: () => wakeMode,
     acknowledge: () => chime("complete"),
   };
 }
