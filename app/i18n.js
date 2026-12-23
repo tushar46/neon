@@ -424,7 +424,8 @@ const korean = {
   "More models": "다른 모델",
   Speed: "속도",
   "Fast uses more of your plan": "빠름은 요금제 사용량이 더 많습니다",
-  "Fast mode answers up to 2.5× sooner and costs more.": "빠른 모드는 최대 2.5배 빨리 답하지만 비용이 더 듭니다.",
+  "Fast mode answers up to 2.5× sooner and costs more.":
+    "빠른 모드는 최대 2.5배 빨리 답하지만 비용이 더 듭니다.",
   Normal: "보통",
   Fast: "빠름",
   "Live conversation": "실시간 대화",
@@ -1149,7 +1150,8 @@ const simplifiedChinese = {
   "More models": "更多模型",
   Speed: "速度",
   "Fast uses more of your plan": "“快速”会消耗更多套餐用量",
-  "Fast mode answers up to 2.5× sooner and costs more.": "快速模式回复最多快 2.5 倍，但费用更高。",
+  "Fast mode answers up to 2.5× sooner and costs more.":
+    "快速模式回复最多快 2.5 倍，但费用更高。",
   Normal: "标准",
   Fast: "快速",
   "Live conversation": "实时对话",
@@ -1921,7 +1923,8 @@ const traditionalChinese = {
   "More models": "更多模型",
   Speed: "速度",
   "Fast uses more of your plan": "「快速」會消耗更多方案用量",
-  "Fast mode answers up to 2.5× sooner and costs more.": "快速模式回覆最多快 2.5 倍，但費用較高。",
+  "Fast mode answers up to 2.5× sooner and costs more.":
+    "快速模式回覆最多快 2.5 倍，但費用較高。",
   Normal: "標準",
   Fast: "快速",
   "Live conversation": "即時對話",

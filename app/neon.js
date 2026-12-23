@@ -533,6 +533,10 @@ function start(adapter) {
       adapter.installedApp?.("youtube")
     )
       return false;
+    // "Open Instagram" opens the Instagram app when it is installed.
+    const named = require("./sites").named(text);
+    if (named && dest === named.url && adapter.installedApp?.(named.name))
+      return false;
     if (openingPage || adapter.state().active) {
       notify("error", "Finish the current task first.");
       return "blocked";

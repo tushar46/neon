@@ -223,4 +223,11 @@ function analytics({
     },
   };
 }
-module.exports = { analytics, createTransport, allowed, payload, id, configured };
+module.exports = {
+  analytics,
+  createTransport,
+  allowed,
+  payload,
+  id,
+  configured,
+};

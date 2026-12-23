@@ -3,7 +3,21 @@ const { quickCommand } = require("./languages");
 const { splitCommand } = require("./neon-commands");
 const { shortcut } = require("./shortcuts");
 const { tabCommand, validateTab } = require("./browser-tabs");
-const { windowsApps, isWindowsApp } = require("./windows-apps");
+const { windowsApps, isWindowsApp, closestApp } = require("./windows-apps");
+const { searchable } = require("./start-search");
+// Windows: an app Neon doesn't list may still be installed under a longer
+// name, or be found by Windows search. Sites and YouTube open as pages.
+function windowsOpenable(name) {
+  if (isWindowsApp(name)) return name;
+  const near = closestApp(name);
+  if (near) return near;
+  if (
+    /^(?:youtube|google|you tube)$/.test(name) ||
+    require("./sites").page(name)
+  )
+    return undefined;
+  return searchable(name)?.toLowerCase();
+}
 const windows = require("./window-control");
 const { fileActions, validateFile } = require("./task-files");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
@@ -95,6 +109,9 @@ const aliases = {
   "system settings": "settings",
   "system preferences": "settings",
   "photo booth": "camera",
+  "this pc": "files",
+  "my computer": "files",
+  "file manager": "files",
   "apple music": "music",
 };
 // "Chrome", "Google Chrome.app" and "Safari" mean listed programs.
@@ -300,11 +317,15 @@ function local(input, language, platform = process.platform) {
     const kind = open[2];
     if (
       (kind !== "app" && folders.includes(name)) ||
-      (kind !== "folder" &&
-        (Object.hasOwn(programs, name) ||
-          (platform === "win32" && isWindowsApp(name))))
+      (kind !== "folder" && Object.hasOwn(programs, name))
     )
       return { action: "open", text: name };
+    const found =
+      kind !== "folder" &&
+      platform === "win32" &&
+      !shortcut(text, platform) &&
+      windowsOpenable(name);
+    if (found) return { action: "open", text: found };
   }
   const step = shortcut(text, platform);
   if (step) return step;
@@ -490,7 +511,7 @@ const tool = {
             text: {
               type: "string",
               description:
-                "For close_tab use current, others, right, left, all, last, index:2, count:3 or title:YouTube. For focus give words of a title from the open windows list. On Windows, open accepts exact installed Start menu names. For window commands use active for this window on Windows, or the requested app name, e.g. paint, androidstudio, or (" +
+                "For close_tab use current, others, right, left, all, last, index:2, count:3 or title:YouTube. For focus give words of a title from the open windows list. On Windows, open accepts any installed app by its name (e.g. photoshop, wifi settings, device manager); Neon finds the closest installed app, else opens it through Windows search, else its website. Prefer open over clicking the Start menu. For window commands use active for this window on Windows, or the requested app name, e.g. paint, androidstudio, or (" +
                 Object.keys(windows.apps).join(", ") +
                 "). For save_screenshot omit text or use desktop, documents, downloads, pictures or choose. For select_file give a basename or omit it for a picker. For gmail_compose provide one email address. Omit text for attach_file. Otherwise literal typing, label, shortcut or app name: " +
                 appNames.join(", "),
@@ -583,12 +604,13 @@ function validate(steps) {
     }
     if (a === "open") {
       const name = appName(s.text);
-      if (
+      const found =
         !appNames.includes(name) &&
-        !(process.platform === "win32" && isWindowsApp(name))
-      )
-        throw Error("Unsupported app");
-      s.text = name;
+        process.platform === "win32" &&
+        (windowsOpenable(name) ||
+          (require("./sites").webVersion(name) ? name : undefined));
+      if (!appNames.includes(name) && !found) throw Error("Unsupported app");
+      s.text = found || name;
     }
     if (a === "press") {
       s.text = normalizeShortcut(s.text);

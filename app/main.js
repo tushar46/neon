@@ -49,6 +49,7 @@ const {
 } = require("./commands");
 const {
   isWindowsApp,
+  closestApp,
   openWindowsApp,
   loadStoreApps,
   refreshApplications,
@@ -219,6 +220,8 @@ function rememberLaunch(name) {
 const studio = new Studio();
 const choice = new (require("./control-choice").ControlChoice)();
 const mediaControl = require("./media");
+const sites = require("./sites");
+const { searchable } = require("./start-search");
 const desktopRequest = (text) =>
   choice.match(text) ||
   studio.parse(text) ||
@@ -1640,7 +1643,74 @@ function mark(s) {
   clearTimeout(clearMarks);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
 }
-async function openProgram(name) {
+// Windows: Neon's own launcher first, then the closest installed app, then
+// the app's website, then Windows search. Resolves to how it was opened when
+// that wasn't the app's own launcher.
+async function openProgram(name, check = async () => {}) {
+  if (process.platform !== "win32" || folders.includes(name))
+    return openProgramDirect(name);
+  const near =
+    !isWindowsApp(name) && !Object.hasOwn(programs, name)
+      ? closestApp(name)
+      : undefined;
+  try {
+    await openProgramDirect(near || name);
+    return near ? "closest" : undefined;
+  } catch (error) {
+    if (/^(?:Paused|Cancelled)/.test(String(error?.message))) throw error;
+    activity("open " + name + " failed: " + String(error?.message || error));
+    const url = sites.webVersion(name);
+    if (url) {
+      await openWebPage(url);
+      activity("opened the website " + url);
+      return "web";
+    }
+    if (!searchable(name)) throw error;
+    await openFromSearch(name, check);
+    return "search";
+  }
+}
+// Win+S, the name, Enter: Windows search opens its best match.
+async function openFromSearch(name, check) {
+  activity("open " + name + " through Windows search");
+  stepNote("Searching Windows for " + name);
+  const before = driver.active();
+  await check();
+  await ownKeys(() => driver.press("meta+s"));
+  let box = 0;
+  for (let i = 0; i < 30 && !box; i++) {
+    await delay(100);
+    const now = driver.active();
+    if (now && now !== before) box = now;
+  }
+  if (!box) throw Error("Windows search didn't open.");
+  await delay(350);
+  await ownKeys(() =>
+    typeWindowsText(name, driver, check, delay, driver.active()),
+  );
+  // Results appear as you type. Give the best match a moment to settle.
+  await delay(1100);
+  await check();
+  const search = driver.active();
+  await ownKeys(() => driver.press("enter"));
+  for (let i = 0; i < 40; i++) {
+    await delay(150);
+    const now = driver.active();
+    if (now && now !== search) {
+      activity("opened " + name + " from Windows search");
+      return;
+    }
+  }
+  const escape = globalShortcut.isRegistered("Escape");
+  if (escape) globalShortcut.unregister("Escape");
+  try {
+    await ownKeys(() => driver.press("escape"));
+  } finally {
+    if (escape && (busy || voice)) watchEscape();
+  }
+  throw Error("Windows search found nothing to open for " + name + ".");
+}
+async function openProgramDirect(name) {
   if (process.platform === "win32" && name === "chrome") {
     await new Promise((ok, fail) => {
       const child = require("node:child_process").spawn(neon.chrome(), [], {
@@ -2089,28 +2159,31 @@ async function playOnYouTube(query) {
     const id = res.ok && mediaControl.firstVideo(await res.text());
     if (id) url = "https://www.youtube.com/watch?v=" + id;
   } catch {}
-  const reused = await reusePage(url).catch(() => false);
-  if (!reused) {
-    try {
-      await new Promise((ok, fail) => {
-        const child = require("node:child_process").spawn(
-          neon.chrome(),
-          ["--new-tab", url],
-          { detached: true, stdio: "ignore" },
-        );
-        child.once("error", fail);
-        child.once("spawn", () => {
-          child.unref();
-          ok();
-        });
-      });
-    } catch {
-      await shell.openExternal(url);
-    }
-  }
+  await openWebPage(url);
   rememberAction(`Played ${query} on YouTube`);
   watchAds();
   return url !== search;
+}
+// The tab that has it open already, else a new Chrome tab, else the default
+// browser.
+async function openWebPage(url) {
+  if (await reusePage(url).catch(() => false)) return;
+  try {
+    await new Promise((ok, fail) => {
+      const child = require("node:child_process").spawn(
+        neon.chrome(),
+        ["--new-tab", url],
+        { detached: true, stdio: "ignore" },
+      );
+      child.once("error", fail);
+      child.once("spawn", () => {
+        child.unref();
+        ok();
+      });
+    });
+  } catch {
+    await shell.openExternal(url);
+  }
 }
 async function performMedia(task) {
   acted = true;
@@ -2139,6 +2212,39 @@ async function performMedia(task) {
     driver.key?.(0xb3, true);
     driver.key?.(0xb3, false);
     return task.op === "play" ? "Pressed play" : "Pressed pause";
+  }
+  if (task.op === "next" || task.op === "previous") {
+    const out = await mediaHelper(["-Do", task.op]);
+    if (!/^MEDIA /.test(out)) {
+      const vk = task.op === "next" ? 0xb0 : 0xb1;
+      driver.key?.(vk, true);
+      driver.key?.(vk, false);
+    }
+    return task.op === "next" ? "Next track" : "Previous track";
+  }
+  if (task.op === "brightness") {
+    const args = ["-Do", "brightness"];
+    if (task.set != null) args.push("-Set", String(task.set));
+    if (task.change) args.push("-Change", String(task.change));
+    const m = /^BRIGHTNESS (\d+)/.exec(await mediaHelper(args));
+    return m
+      ? `Brightness ${m[1]}%`
+      : "This screen doesn't let Windows change its brightness. Use the monitor's own buttons.";
+  }
+  if (task.op === "theme") {
+    const out = await mediaHelper([
+      "-Do",
+      "theme",
+      "-Set",
+      task.dark ? "1" : "0",
+    ]);
+    if (!/^THEME /.test(out))
+      return "Windows didn't let Neon change the theme.";
+    return task.dark ? "Dark mode on" : "Light mode on";
+  }
+  if (task.op === "lock") {
+    require("koffi").load("user32.dll").func("int LockWorkStation()")();
+    return "Locked the PC";
   }
   if (task.op === "seek") {
     const { key, times } = mediaControl.seekKeys(task.seconds, frontName());
@@ -2866,7 +2972,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           continue;
         }
         const before = frontApp();
-        await openProgram(s.text);
+        const how = await openProgram(s.text, check);
         // Say so when another app came to the front instead of this one.
         const opened = await checkOpened(s.text, {
           front: frontApp,
@@ -2906,7 +3012,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           rememberLaunch(s.text);
           layouts.opened(s.text);
           memory.opened(s.text);
-        } else if (!opened && planProgress?.running) {
+        } else if (!opened && planProgress?.running && !how) {
           throw Error("Could not verify the foreground app.");
         }
         rememberAction(

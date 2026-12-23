@@ -58,6 +58,19 @@ jobs:
           $status = powershell -NoProfile -ExecutionPolicy Bypass -File app/media.ps1 -Do status
           "media: $status"
           if (-not ($status -match '^(MEDIA \w+|NOSESSION)')) { throw "Media controls failed: $status" }
+          $next = powershell -NoProfile -ExecutionPolicy Bypass -File app/media.ps1 -Do next
+          "next: $next"
+          if (-not ($next -match '^(MEDIA \w+|NOSESSION)')) { throw "Next track failed: $next" }
+          $bright = powershell -NoProfile -ExecutionPolicy Bypass -File app/media.ps1 -Do brightness -Change 0
+          "brightness: $bright"
+          if (-not ($bright -match '^(BRIGHTNESS \d+|NOBRIGHTNESS)$')) { throw "Brightness failed: $bright" }
+          $dark = powershell -NoProfile -ExecutionPolicy Bypass -File app/media.ps1 -Do theme -Set 1
+          "theme: $dark"
+          if ($dark -ne 'THEME dark') { throw "Dark mode failed: $dark" }
+          $v = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize').AppsUseLightTheme
+          if ($v -ne 0) { throw "Dark mode was not saved: $v" }
+          $light = powershell -NoProfile -ExecutionPolicy Bypass -File app/media.ps1 -Do theme -Set 0
+          if ($light -ne 'THEME light') { throw "Light mode failed: $light" }
           $global:LASTEXITCODE = 0
       - name: Build the installer and portable zip
         # Signing turns on by itself once the repository has the secrets

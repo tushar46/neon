@@ -2,6 +2,13 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
+## [1.12.0](https://github.com/tushar46/neon/releases/tag/v1.12.0) — opens anything, does more instantly
+
+- Opening falls back to the closest installed app, then the app's website, then Windows search.
+- 35 websites open by name; installed apps are preferred.
+- Instant next/previous track, mute, brightness, dark/light mode, lock, and Windows shortcuts (Start, notifications, clipboard, task view, Run, switch window).
+- Guide: new "Your PC" panel.
+
 ## [1.11.1](https://github.com/tushar46/neon/releases/tag/v1.11.1) — songs play first time
 
 - "Open Chrome/YouTube … play <song>" goes to the instant player.

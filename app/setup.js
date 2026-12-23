@@ -1217,10 +1217,7 @@ const tasks = [
   {
     ask: "Put my screenshots in a folder",
     text: "Before it moves, sends or buys anything, it checks with you.",
-    done: [
-      "That’s all it takes",
-      "Neon always asks before a step like that.",
-    ],
+    done: ["That’s all it takes", "Neon always asks before a step like that."],
   },
 ];
 function coach(done) {

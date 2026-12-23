@@ -1,10 +1,37 @@
-param([ValidateSet('play','pause','toggle','volume','status')][string]$Do='status',[int]$Set=-1,[int]$Change=0,[ValidateSet('','on','off')][string]$Mute='')
+param([ValidateSet('play','pause','toggle','next','previous','volume','brightness','theme','status')][string]$Do='status',[int]$Set=-1,[int]$Change=0,[ValidateSet('','on','off')][string]$Mute='')
 $ErrorActionPreference='Stop'
 # Neon's media helper. Play and pause go through Windows' own media controls,
 # the ones the keyboard's media keys and the volume flyout use, so they reach
 # YouTube in Chrome or Edge, Spotify, Media Player and most other players,
 # and "play" never pauses something that is already playing. The volume is
 # the PC's main volume, in percent.
+if($Do -eq 'brightness'){
+  # Laptop and tablet screens. Most desktop monitors don't take it from Windows.
+  try {
+    $now=(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1).CurrentBrightness
+    $next = if($Set -ge 0){$Set}else{[int]$now + $Change}
+    $next = [Math]::Max(0,[Math]::Min(100,$next))
+    $methods=Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Select-Object -First 1
+    [void](Invoke-CimMethod -InputObject $methods -MethodName WmiSetBrightness -Arguments @{Timeout=[uint32]1;Brightness=[byte]$next})
+    [Console]::WriteLine('BRIGHTNESS ' + $next)
+  } catch {[Console]::WriteLine('NOBRIGHTNESS')}
+  exit
+}
+if($Do -eq 'theme'){
+  # -Set 1 is dark mode, 0 light mode, for apps and Windows itself.
+  try {
+    $light = if($Set -eq 1){0}else{1}
+    $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    if(-not (Test-Path $key)){[void](New-Item $key -Force)}
+    Set-ItemProperty $key -Name AppsUseLightTheme -Value $light -Type DWord
+    Set-ItemProperty $key -Name SystemUsesLightTheme -Value $light -Type DWord
+    Add-Type -Namespace Neon -Name Theme -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
+    $r=[UIntPtr]::Zero
+    [void][Neon.Theme]::SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,1000,[ref]$r)
+    [Console]::WriteLine('THEME ' + $(if($light -eq 0){'dark'}else{'light'}))
+  } catch {[Console]::WriteLine('NOTHEME')}
+  exit
+}
 if($Do -eq 'volume'){
   try {
     Add-Type -TypeDefinition @'
@@ -76,5 +103,7 @@ $app=$session.SourceAppUserModelId
 if($Do -eq 'toggle'){$Do = if($state -eq 'Playing'){'pause'}else{'play'}}
 if($Do -eq 'play' -and $state -ne 'Playing'){[void](Await ($session.TryPlayAsync()) ([bool]))}
 if($Do -eq 'pause' -and $state -eq 'Playing'){[void](Await ($session.TryPauseAsync()) ([bool]))}
+if($Do -eq 'next'){[void](Await ($session.TrySkipNextAsync()) ([bool]))}
+if($Do -eq 'previous'){[void](Await ($session.TrySkipPreviousAsync()) ([bool]))}
 Start-Sleep -Milliseconds 250
 [Console]::WriteLine('MEDIA ' + [string]$session.GetPlaybackInfo().PlaybackStatus + ' ' + $app)

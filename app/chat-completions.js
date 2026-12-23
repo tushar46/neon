@@ -202,7 +202,10 @@ class ChatCompletions {
         this.status("Thinking…");
         // A request that stalls or hits a passing server error is tried once
         // more, so a task doesn't stop on one slow or failed reply.
-        let res, requestSignal, limited, waits = 0;
+        let res,
+          requestSignal,
+          limited,
+          waits = 0;
         for (let attempt = 0; ; attempt++) {
           requestSignal = AbortSignal.any([
             turn.signal,
@@ -232,8 +235,10 @@ class ChatCompletions {
             if (limited.daily || waits >= maxRateRetries) break;
             waits++;
             this.status(
-              label + " is busy. Trying again in " +
-                Math.round(limited.wait / 1000) + "s…",
+              label +
+                " is busy. Trying again in " +
+                Math.round(limited.wait / 1000) +
+                "s…",
             );
             if (!(await pause(limited.wait, turn.signal))) return;
             this.status("Still working…");
@@ -250,7 +255,8 @@ class ChatCompletions {
           throw Error(
             label +
               " daily quota is used up. It resets tomorrow, or add billing to your " +
-              label + " account. You can also switch to another AI.",
+              label +
+              " account. You can also switch to another AI.",
           );
         if (!res.ok)
           throw Error(

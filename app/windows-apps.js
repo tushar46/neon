@@ -191,12 +191,36 @@ ConvertTo-Json -InputObject @($rows) -Compress`,
     );
   });
 }
+// Tests fill both indexes from AppsFolder-shaped rows.
+function useApplications(rows) {
+  desktopApps = indexDesktopApps(rows);
+  storeApps = indexStoreApps(rows);
+}
 const storeId = (name) =>
   storeApps.get(name)?.id ||
   (Object.hasOwn(apps, name) ? apps[name].id : undefined);
 const installedPath = (name) => desktopApps.get(name)?.file;
 const isWindowsApp = (name) =>
   windowsApps.includes(name) || !!storeId(name) || !!installedPath(name);
+
+// "Photoshop", "VLC", "WhatsApp app": the one installed app whose name holds
+// those words, when exactly one does.
+function closestApp(name) {
+  const want = displayName(String(name || ""))
+    .replace(/^(?:the|my) /, "")
+    .replace(/ (?:app|application|program|software)$/, "");
+  if (want.length < 3) return undefined;
+  if (Object.hasOwn(apps, want) || storeId(want) || installedPath(want))
+    return want;
+  const words = new RegExp(
+    "(?:^| )" + want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?: |$)",
+  );
+  const found = new Set();
+  for (const index of [storeApps, desktopApps])
+    for (const [key, value] of index)
+      if (value && words.test(key)) found.add(key);
+  return found.size === 1 ? [...found][0] : undefined;
+}
 
 function isFile(file) {
   try {
@@ -321,6 +345,8 @@ module.exports = {
   indexStoreApps,
   storeId,
   isWindowsApp,
+  closestApp,
+  useApplications,
   installedPath,
   indexDesktopApps,
   refreshApplications,

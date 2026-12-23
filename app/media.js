@@ -124,6 +124,71 @@ function volume(s) {
 }
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
 
+// "next song", "agla gaana", "previous track": the player's own skip.
+function track(s) {
+  const what =
+    "(?:song|track|video|gaana|gana|music|गाना|वीडियो)(?: (?:chalao|lagao|play karo|bajao))?";
+  if (
+    new RegExp(
+      `^(?:(?:play |go to )?(?:the )?next ${what}|skip (?:this |the )?(?:song|track)|(?:agla|agle|अगला) ${what})$`,
+      "u",
+    ).test(s)
+  )
+    return { kind: "media", op: "next" };
+  if (
+    new RegExp(
+      `^(?:(?:play |go to )?(?:the )?(?:previous|last) ${what}|(?:pichla|pichhla|पिछला) ${what})$`,
+      "u",
+    ).test(s)
+  )
+    return { kind: "media", op: "previous" };
+  if (/^(?:mute|mute karo|mute kar do|म्यूट करो)$/u.test(s))
+    return { kind: "media", op: "volume", mute: true };
+  if (/^(?:unmute|unmute karo|unmute kar do)$/u.test(s))
+    return { kind: "media", op: "volume", mute: false };
+  return null;
+}
+
+// Screen brightness, dark or light mode, and locking the PC.
+function system(s) {
+  const bright = "(?:brightness|screen brightness|roshni|रोशनी|ब्राइटनेस)";
+  const pct = "(?: ?(?:%|percent|per cent))?";
+  let m = new RegExp(
+    `^(?:set |make |put |change )?(?:the )?${bright} (?:to |at |par |pe |ko )?${num}${pct}(?: (?:karo|kar do|rakho|करो))?$`,
+    "u",
+  ).exec(s);
+  if (m) return { kind: "media", op: "brightness", set: clamp(amount(m[1])) };
+  m = new RegExp(
+    `^(?:(increase|raise|turn up|decrease|lower|reduce|turn down|dim) (?:the )?${bright}(?: by ${num}${pct})?|${bright} (up|down|badhao|badha do|kam karo|kam kar do|बढ़ाओ|कम करो)(?: by ${num}${pct})?)$`,
+    "u",
+  ).exec(s);
+  if (m) {
+    const word = m[1] || m[3];
+    const by = amount(m[2] || m[4]) ?? 20;
+    const down = /^(?:decrease|lower|reduce|turn down|dim|down|kam|कम)/u.test(
+      word,
+    );
+    return { kind: "media", op: "brightness", change: down ? -by : by };
+  }
+  m =
+    /^(?:(?:turn on|enable|switch to|use|start|on) (?:the )?(dark|light) (?:mode|theme)|(dark|light) (?:mode|theme)(?: (?:on|chalu|karo|kar do|lagao|on karo))?)$/u.exec(
+      s,
+    );
+  if (m) return { kind: "media", op: "theme", dark: (m[1] || m[2]) === "dark" };
+  m =
+    /^(?:turn off|disable|switch off|band karo) (?:the )?(dark|light) (?:mode|theme)$|^(dark|light) (?:mode|theme) (?:off|band karo|band kar do)$/u.exec(
+      s,
+    );
+  if (m) return { kind: "media", op: "theme", dark: (m[1] || m[2]) !== "dark" };
+  if (
+    /^(?:lock (?:the |my |this )?(?:computer|pc|laptop|screen|system)|lock (?:computer|pc|laptop|screen)|(?:pc|computer|laptop|system|screen) lock (?:karo|kar do|kar de)|lock kar do)$/u.test(
+      s,
+    )
+  )
+    return { kind: "media", op: "lock" };
+  return null;
+}
+
 // "play X", "play X on youtube", "X bajao", "X gaana chalao". Bare player
 // words ("play the video", "play") stay with the player controls.
 function song(s) {
@@ -195,7 +260,9 @@ function mediaRequest(text) {
     return task?.op === "song" ? task : null;
   }
   if (!s || s.length > 200) return null;
-  return playback(s) || seek(s) || volume(s) || song(s);
+  return (
+    playback(s) || track(s) || seek(s) || volume(s) || system(s) || song(s)
+  );
 }
 
 // Keys that move a player by about ten seconds, by app.

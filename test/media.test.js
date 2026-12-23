@@ -92,3 +92,25 @@ test("opening Chrome or YouTube first still plays the song directly", () => {
   ])
     assert.equal(said(text), null, text);
 });
+
+test("next and previous track, mute, brightness, dark mode and lock", () => {
+  const cases = [
+    ["next song", { op: "next" }],
+    ["agla gaana", { op: "next" }],
+    ["previous track", { op: "previous" }],
+    ["mute", { op: "volume", mute: true }],
+    ["unmute", { op: "volume", mute: false }],
+    ["brightness 50", { op: "brightness", set: 50 }],
+    ["set brightness to 70%", { op: "brightness", set: 70 }],
+    ["brightness kam karo", { op: "brightness", change: -20 }],
+    ["turn on dark mode", { op: "theme", dark: true }],
+    ["light mode", { op: "theme", dark: false }],
+    ["turn off dark mode", { op: "theme", dark: false }],
+    ["lock my pc", { op: "lock" }],
+    ["pc lock karo", { op: "lock" }],
+  ];
+  for (const [text, want] of cases)
+    assert.deepEqual(said(text), { kind: "media", ...want }, text);
+  for (const text of ["skip", "next", "lock", "dark"])
+    assert.equal(said(text), null, text);
+});
