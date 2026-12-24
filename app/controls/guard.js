@@ -19,7 +19,15 @@ const uncertainClick =
   "No visible change near the click. Inspect the new image for effects elsewhere. Do not repeat the click or assume it worked.";
 const changed =
   "The screen changed. Check the result in the new image before continuing.";
+const inBox =
+  "Clicked: the cursor is in the text box now. That is all a click there does, so go on and type the text.";
 const missedClick = "Nothing was clicked: the screen changed before the click.";
+// These often move just the cursor, which can blink out of both pictures. The
+// text that follows shows whether it went to the right place.
+const cursorKey =
+  /^(?:(?:shift\+)?tab|(?:(?:primary|ctrl)\+)?(?:left|right|up|down|home|end))$/i;
+const movedCursor =
+  "The key was sent. Nothing else changed on screen, so it may have moved just the cursor.";
 const safeKey =
   /^(?:tab|shift\+tab|escape|left|right|up|down|home|end|pageup|pagedown|primary\+[lfta=\-1-9]|ctrl\+(?:shift\+)?tab)$/i;
 
@@ -151,6 +159,7 @@ class Guard {
     // A numbered selection spans two commands and needs the original AX references.
     if (!keepAccess) this.access.close();
     this.observation = this.retry = this.cached = this.attempt = null;
+    this.clickedAt = null;
     // A page can hold more controls than one read lists. The one that was asked
     // for by name is looked for everywhere, until the next request.
     this.sought = undefined;
@@ -691,10 +700,24 @@ class Guard {
     const goal =
       (local || step.effect === "send") &&
       expectation(step, observation, (await observation.map) || []);
-    let labelChanged = false;
+    let labelChanged = false,
+      cursor = false,
+      editing = false;
     if (goal) {
       same = !(await verifyGoal(goal, this, observation.window, signal));
       if (!same) frame = await next();
+    } else if (same && step.action === "press" && cursorKey.test(step.text)) {
+      cursor = true;
+      same = false;
+    } else if (
+      same &&
+      local &&
+      step.action === "click" &&
+      this.clickedAt &&
+      (await this.access.run("editing", { point: this.clickedAt }))
+    ) {
+      editing = true;
+      same = false;
     } else if (same && local && !more) {
       labelChanged = await buttonRenamed(step, observation, this, signal);
       if (labelChanged) same = false;
@@ -708,10 +731,20 @@ class Guard {
     // Keep its baseline, but never reuse the previous control identities.
     this.observation = { frame, map: null, window: this.activeWindow() };
     if (labelChanged) return renamed;
+    if (cursor) return movedCursor;
+    if (editing) return inBox;
     return this.unverified
       ? (local ? uncertainClick : uncertain) +
           (more ? " Remaining actions were skipped." : "")
       : changed;
   }
 }
-module.exports = { Guard, Changed, needsReview, mutates, missedClick, renamed };
+module.exports = {
+  Guard,
+  Changed,
+  needsReview,
+  mutates,
+  missedClick,
+  renamed,
+  inBox,
+};

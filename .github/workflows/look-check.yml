@@ -15,7 +15,7 @@ jobs:
       - shell: cmd
         timeout-minutes: 5
         env: { NEON_CHECK_LOG: 1 }
-        run: npx electron scripts/check-look.js pictures
+        run: npx electron scripts/check-voice.js
   tests:
     runs-on: windows-latest
     steps:

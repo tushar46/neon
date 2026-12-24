@@ -2096,3 +2096,47 @@ test("a hands-free session opens a new connection by itself", async (t) => {
   assert.equal(bot.ready, true);
   assert.deepEqual(errors, []);
 });
+
+test("only words about what comes next count as a promise", () => {
+  const { promise } = require("../app/gemini");
+  for (const text of [
+    "I'm setting up your email draft to Surbi.",
+    "I’ll write that now.",
+    "Let me fill in the subject.",
+    "I am going to type it.",
+  ])
+    assert.match(text, promise);
+  for (const text of [
+    "Opening LinkedIn for you now.",
+    "I'm playing that on YouTube.",
+    "Yes? I'm listening.",
+    "Your draft is ready.",
+    "I've opened Gmail for you.",
+  ])
+    assert.doesNotMatch(text, promise);
+});
+test("after a send, the AI is never asked to try again", async (t) => {
+  const { bot, answers } = setup(t, "gemini", {
+    act: async () =>
+      "No visible change. Inspect the next image. Do not repeat this input or assume it worked.",
+  });
+  await start(bot);
+  await bot.ask("Send the mail");
+  await bot.receive({
+    calls: [
+      {
+        id: "send",
+        name: "desktop",
+        args: {
+          steps: [
+            { action: "click", target: "Send", effect: "send", x: 200, y: 800 },
+          ],
+        },
+      },
+    ],
+  });
+  await bot.receive({ done: true });
+  await bot.receive({ done: true });
+  assert.equal(bot.turn, null);
+  assert.match(answers.at(-1), /couldn't confirm/);
+});

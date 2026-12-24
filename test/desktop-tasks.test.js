@@ -5,7 +5,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { local, validate } = require("../app/commands");
 const { choose, placement } = require("../app/window-control");
-const { gmailURL, TaskFiles } = require("../app/task-files");
+const { gmailDraft, TaskFiles } = require("../app/task-files");
 const { wheelPath } = require("../app/motion");
 const { Guard } = require("../app/controls/guard");
 const { cost } = require("../app/controls/cost");
@@ -100,7 +100,7 @@ test("a target-only click binds to exactly one visible control", async () => {
 
 test("compose opens one Gmail address, rejecting parameters, paths and extra recipients", () => {
   const email = "tester+neon@example.org";
-  const url = new URL(gmailURL(email));
+  const url = new URL(gmailDraft({ text: email }).url);
   assert.equal(url.origin, "https://mail.google.com");
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     view: "cm",
@@ -112,9 +112,8 @@ test("compose opens one Gmail address, rejecting parameters, paths and extra rec
     email + "\n",
     email + ",a@b.com",
     "user",
-    "",
   ])
-    assert.throws(() => gmailURL(value));
+    assert.throws(() => gmailDraft({ text: value }));
   for (const text of [
     "../file.txt",
     "C:\\secret",
@@ -243,4 +242,32 @@ test("file selection uses an exact name, defers duplicates to the user and honor
     /cancelled/,
   );
   assert.equal(files.current, null);
+});
+
+test("a Gmail draft arrives with its subject and message filled in", () => {
+  const body = "Dear Surbi,\n\nI am on leave tomorrow & back on Monday.\nनमस्ते";
+  const draft = gmailDraft({
+    text: "surbi@example.org",
+    subject: "Leave\ntomorrow",
+    body,
+  });
+  const { searchParams } = new URL(draft.url);
+  assert.equal(searchParams.get("to"), "surbi@example.org");
+  assert.equal(searchParams.get("su"), "Leave tomorrow");
+  assert.equal(searchParams.get("body"), body);
+  assert.doesNotMatch(draft.note, /Still empty/);
+  assert.match(draft.note, /Nothing was sent/);
+  // Only a name was given. The rest is there, and the AI hears what is not.
+  const named = gmailDraft({ subject: "Hello", body: "Hi" });
+  assert.equal(new URL(named.url).searchParams.has("to"), false);
+  assert.match(named.note, /Still empty: To\./);
+  // Too long for an address: typed by hand instead of being cut off.
+  const long = gmailDraft({
+    text: "a@b.co",
+    subject: "x",
+    body: "क".repeat(3000),
+  });
+  assert.equal(new URL(long.url).searchParams.has("body"), false);
+  assert.match(long.note, /Still empty: the message\./);
+  assert.throws(() => gmailDraft({ body: "x".repeat(5001) }), /too long/);
 });

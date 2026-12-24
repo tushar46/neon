@@ -134,6 +134,7 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
     type: (text) => {
       state.keys.push(text);
       typed += text;
+      state.changes++;
     },
   };
   const launch = (name) => {
@@ -277,7 +278,11 @@ async function desk(t, { windows = [], config = {}, songs = {} } = {}) {
       },
     },
     "./controls/platform": {
-      platformAccess: () => ({ close() {}, run: async () => null }),
+      platformAccess: () => ({
+        close() {},
+        run: async (method, { point } = {}) =>
+          method === "editing" ? !!state.editing?.(point) : null,
+      }),
     },
     "./controls/front": {
       frontApp: () => ({ id: front()?.app || "explorer.exe" }),
@@ -809,4 +814,85 @@ test("a button without a name is clicked where the AI sees it", async (t) => {
   assert.match(JSON.stringify(pc.ws.sent), /no control named .{0,4}settings/);
   await pc.ai([{ ...click, target: "Settings", x: 700, y: 100 }]);
   assert.deepEqual(pc.clicks.at(-1), [700, 100, "left"]);
+});
+
+// Google closes the turn that asked for the steps first, then the answer.
+test("a click into a text box counts, though only the cursor blinks there", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Compose Mail - Gmail")] });
+  const at = [];
+  pc.editing = (point) => at.push([point.x, point.y]);
+  await pc.say("Write the subject", [
+    { action: "click", target: "Subject", x: 300, y: 400, effect: "none" },
+    { action: "type", text: "Leave tomorrow", effect: "none" },
+  ]);
+  assert.deepEqual(at, [[300, 400]]);
+  assert.deepEqual(pc.keys, ["Leave tomorrow"]);
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  await settle();
+  assert.equal(pc.bot.turn, null);
+  assert.doesNotMatch(pc.ended.at(-1)[0], /confirm/);
+});
+
+test("a click that did nothing is not the end of the request", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Compose Mail - Gmail")] });
+  const click = { action: "click", target: "Subject", x: 300, y: 400 };
+  const typed = { action: "type", text: "Leave tomorrow", effect: "none" };
+  const output = await pc.say("Write the subject", [click, typed]);
+  assert.deepEqual(pc.keys, []);
+  // The AI gives up here. It is asked to go on, once.
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  await settle(40);
+  assert.ok(pc.bot.turn, output);
+  assert.match(JSON.stringify(pc.ws.sent.at(-1)), /no visible effect/);
+  await pc.ai([{ action: "press", text: "tab", effect: "none" }, typed]);
+  assert.deepEqual(pc.keys, ["tab", "Leave tomorrow"]);
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  await settle(40);
+  assert.equal(pc.bot.turn, null);
+});
+
+test("a mail draft opens written, and a promise alone does not end the request", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Inbox")] });
+  const mail = { action: "gmail_compose", text: "surbi@example.org" };
+  await pc.say("Draft a mail to surbi at example dot org that I am on leave", [
+    { ...mail, effect: "none" },
+  ]);
+  const promise = {
+    serverContent: {
+      outputTranscription: { text: "I'm setting up your email draft." },
+    },
+  };
+  pc.ws.message(promise);
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  await settle(40);
+  assert.ok(pc.bot.turn);
+  assert.match(JSON.stringify(pc.ws.sent.at(-1)), /not finished/);
+  await pc.ai([
+    {
+      ...mail,
+      subject: "On leave",
+      body: "Hi,\nI am on leave.",
+      effect: "none",
+    },
+  ]);
+  const { searchParams } = new URL(pc.started.at(-1).at(-1));
+  assert.equal(searchParams.get("su"), "On leave");
+  assert.equal(searchParams.get("body"), "Hi,\nI am on leave.");
+  // Only once: then its answer stands.
+  pc.ws.message(promise);
+  pc.ws.message({ serverContent: { turnComplete: true } });
+  await settle(40);
+  assert.equal(pc.bot.turn, null);
+});
+
+test("closing the tab of the site in front needs no close button", async (t) => {
+  const pc = await desk(t, { windows: [chromeWindow("Ghost - YouTube")] });
+  await pc.say("Close the YouTube tab", [
+    { action: "close_tab", text: "title:YouTube", effect: "none" },
+  ]);
+  assert.deepEqual(pc.keys, ["primary+w"]);
+  assert.equal(pc.tabs, 1);
 });

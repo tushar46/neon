@@ -173,6 +173,7 @@ const {
   needsReview,
   missedClick,
   renamed,
+  inBox,
 } = require("./controls/guard");
 const { humanPath, settleBeforeClick, wheelPath } = require("./motion");
 const { Answer } = require("./controls/answer");
@@ -312,7 +313,7 @@ function showPlan(value) {
   hub?.notify("sync");
 }
 const layouts = new Layouts();
-const { TaskFiles, windowsChooser, gmailURL } = require("./task-files");
+const { TaskFiles, windowsChooser, gmailDraft } = require("./task-files");
 const taskFiles = new TaskFiles((name) => app.getPath(name));
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
@@ -2351,6 +2352,7 @@ async function performSingle(task) {
       if (guard.unverified || guard.unverifiedClick)
         return "I couldn't confirm a visible change after the click.";
       if (result === renamed) return result;
+      if (result === inBox) return tr("Done");
       if (result && !result.startsWith("The screen changed."))
         return "I couldn't verify that control. Which button should I use?";
       return tr("Done");
@@ -3119,6 +3121,20 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
               press: press("primary+w"),
               gone: () => tabWindow && !driver.isWindow(tabWindow),
             });
+          else if (
+            // "Close the YouTube tab" with YouTube in front is this tab.
+            a === "close_tab" &&
+            s.text.startsWith("title:") &&
+            (await title())
+              .toLowerCase()
+              .includes(s.text.slice(6).trim().toLowerCase())
+          )
+            done = await closeTabByKey({
+              check: ensure,
+              title,
+              press: press("primary+w"),
+              gone: () => tabWindow && !driver.isWindow(tabWindow),
+            });
           else if (a === "new_tab" && url && browser === "chrome") {
             await ensure();
             inputSent = true;
@@ -3155,6 +3171,14 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
                 access.run("tabs", { probe, header, signal }),
             },
             check: ensure,
+            // A narrow or covered tab shows no close button.
+            press:
+              process.platform === "win32"
+                ? (chord) => {
+                    inputSent = true;
+                    return ownKeys(() => driver.press(chord, signal));
+                  }
+                : undefined,
             windowClosed: () => tabWindow && !driver.isWindow(tabWindow),
             progress: (n, total) => {
               if (n > 1) live?.typingPause?.(1000);
@@ -3317,9 +3341,9 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
       if (a === "gmail_compose") {
         await check();
         inputSent = true;
-        await openWebPage(gmailURL(s.text));
-        result =
-          "Gmail compose requested. Check the recipient and wait for Gmail to load.";
+        const mail = gmailDraft(s);
+        await openWebPage(mail.url);
+        result = mail.note;
         await delay(850);
         await verify();
         inspectNext();
@@ -3830,6 +3854,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         if (driver.pressing?.()) throw tookOver("a mouse button was pressed");
         claim(before.target?.control);
         inputSent = true;
+        guard.clickedAt =
+          process.platform === "win32" ? screen.dipToScreenPoint(last) : null;
         await driver.click(
           last,
           a === "right_click" ? "right" : "left",

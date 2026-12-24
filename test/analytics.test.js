@@ -62,7 +62,9 @@ for (const platform of ["win32", "darwin"]) {
   );
 }
 test("analytics allowlist rejects wrong hosts, streams and unknown actions", () => {
-  const url = "https://www.google-analytics.com/g/collect?tid=" + require("../app/analytics").id;
+  const url =
+    "https://www.google-analytics.com/g/collect?tid=" +
+    require("../app/analytics").id;
   assert.ok(allowed(url));
   for (const bad of [
     url.replace("www", "fake"),

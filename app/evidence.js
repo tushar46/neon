@@ -54,7 +54,7 @@ class Attempts {
       .update(
         JSON.stringify([
           a.includes("click") ? "click" : a,
-          step.text || "",
+          [step.text, step.subject, step.body].filter(Boolean).join("\n"),
           step.count || 0,
           step.target?.toLowerCase() || "",
         ]),

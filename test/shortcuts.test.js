@@ -20,10 +20,7 @@ test("allow only named folders and apps, including polite spoken requests", () =
     ["Open my documents", "documents"],
     ["Could you open pictures, please?", "pictures"],
     ["Please can you open Chrome?", "chrome"],
-    [
-      "Hey Neon, please could you please open my Downloads folder",
-      "downloads",
-    ],
+    ["Hey Neon, please could you please open my Downloads folder", "downloads"],
     ["open videos", "videos"],
     ["Open Safari", "browser"],
     ["open Google Chrome", "chrome"],
@@ -131,7 +128,14 @@ test("Chinese arrow commands send one key only for an exact request", () => {
 });
 
 test("model shortcuts are checked before any step in the batch runs", () => {
-  for (const text of ["f13", "shift", "alt+", "a+b", "ctrl+--help", "__proto__"])
+  for (const text of [
+    "f13",
+    "shift",
+    "alt+",
+    "a+b",
+    "ctrl+--help",
+    "__proto__",
+  ])
     assert.throws(
       () =>
         validate([

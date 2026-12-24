@@ -152,6 +152,35 @@ test("a window switch, a blocked button or cancellation prevents input", async (
   await assert.rejects(closeTabs({ text: "all" }, options), /Cancelled/);
   assert.deepEqual(clicks, []);
 });
+test("a tab without a close button closes with the keyboard", async () => {
+  const { options, clicks, state } = fixture();
+  const keys = [];
+  options.press = (key) => {
+    keys.push(key);
+    const place = /\d$/.exec(key)?.[0];
+    if (place)
+      state.tabs.forEach((item, i) => (item.selected = i === place - 1));
+    else
+      state.tabs.splice(
+        state.tabs.findIndex((item) => item.selected),
+        1,
+      );
+  };
+  state.tabs[3].close = state.tabs[3].header = null;
+  assert.equal(await closeTabs({ text: "last" }, options), "Closed 1 tab");
+  assert.deepEqual(keys, ["primary+4", "primary+w"]);
+  assert.deepEqual(clicks, []);
+  assert.deepEqual(
+    state.tabs.map((item) => item.id),
+    ["0", "1", "2"],
+  );
+  // Another tab came up instead: nothing is closed.
+  state.tabs[2].close = state.tabs[2].header = null;
+  options.press = (key) => keys.push(key);
+  state.tabs.forEach((item, i) => (item.selected = i === 0));
+  await assert.rejects(closeTabs({ text: "last" }, options), /front/);
+  assert.equal(keys.at(-1), "primary+3");
+});
 test("an unsaved work dialog never causes repeat input", async () => {
   const { options } = fixture();
   let clicks = 0;

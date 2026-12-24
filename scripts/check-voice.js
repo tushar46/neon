@@ -34,11 +34,16 @@ const started = Date.now();
 // after a very long list.
 const page = `<!doctype html><title>Neon check</title>
 <style>body{font:20px sans-serif;margin:0}button,input{font:inherit;padding:14px;margin:20px}
+.mail{position:fixed;left:4vw;width:20vw;height:14vh;margin:0;box-sizing:border-box;background:#fff;border:1px solid;outline:0;caret-color:transparent}
 #picture{position:fixed;left:30%;top:45%;width:40%;height:40%;background:#c33}</style>
 <canvas id="video" width="1200" height="60" style="display:block;width:100%"></canvas>
 <button onclick="document.title='Approved the plan'">Approve plan</button>
 <input aria-label="Full name" oninput="document.title='Name: '+this.value"
   onkeydown="if(event.key==='Enter')document.title='Sent: '+this.value">
+<input class="mail" style="top:43vh" aria-label="Subject"
+  oninput="document.title='Subject: '+this.value">
+<div role="textbox" contenteditable aria-label="Message Body" class="mail" style="top:63vh"
+  oninput="document.title='Message: '+this.innerText"></div>
 <div id="picture" aria-hidden="true" onclick="document.title='Picture clicked'"></div>
 <div id="list"></div>
 <button style="position:fixed;right:0;bottom:0" aria-label="Send &#x202a;(Ctrl-Enter)&#x202c;"
@@ -381,6 +386,17 @@ app.whenReady().then(async () => {
     await check("Now write my city in the box", /^Name: .*Pune/, {
       steps: [{ action: "type", text: " Pune", effect: "none" }],
     });
+    // A click into these boxes changes nothing on screen.
+    const box = (target, x, y, text) => [
+      { action: "click", target, x, y, effect: "none" },
+      { action: "type", text, effect: "none" },
+    ];
+    await check("Write the subject of the mail", /^Subject: Leave tomorrow/, {
+      steps: box("Subject", 140, 550, "Leave tomorrow"),
+    });
+    await check("Write the message of the mail", /^Message: I am on leave/, {
+      steps: box("Message Body", 140, 715, "I am on leave"),
+    });
     await check("Click the red picture", /^Picture clicked/, {
       steps: [
         {
@@ -396,6 +412,19 @@ app.whenReady().then(async () => {
     await check("Reload the page", /loaded again/);
     await check("Open new tab new one.", /^New Tab/i);
     await check("Close Chrome browser's tab.", /loaded again/);
+    const closes = (name) => ({
+      steps: [{ action: "close_tab", text: "title:" + name, effect: "none" }],
+    });
+    await check("Open a new tab", /^New Tab/i);
+    await check("Close the new tab one", /loaded again/, closes("new tab"));
+    await check("Open a new tab", /^New Tab/i);
+    // This one is behind the tab in front.
+    await check(
+      "Close the check tab",
+      async (now) =>
+        /^New Tab/i.test(now) && state.ended.at(-1)[0] === "Closed 1 tab",
+      closes("Neon check"),
+    );
     const online = { online: true, wait: 9000 };
     await check("Open YouTube.", /YouTube/, online);
     await check(

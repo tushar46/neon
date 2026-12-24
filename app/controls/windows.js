@@ -342,6 +342,15 @@ public sealed class ActiveWindow {
     }
     return tabs;
   }
+  // Whether the cursor blinks in a text box at this point. A click into a box
+  // changes nothing else on screen. Its text is never read.
+  public bool Editing(int x, int y) {
+    var field = AutomationElement.FocusedElement;
+    if (field == null) return false;
+    var info = field.Current;
+    return Field(info.ControlType) && info.IsEnabled && !info.IsPassword && !info.IsOffscreen &&
+      info.BoundingRectangle.Contains(new Point(x, y));
+  }
   // Validate the location field via its ancestry, never by reading its
   // contents. A fake address bar inside a webpage must not qualify.
   public string AddressFocus() {
@@ -467,7 +476,11 @@ if ($request.tabs -or $request.lookup) {
   while ($null -ne $request) {
     try {
       $view = [ActiveWindow]::new($request.self)
-      if ($request.lookup) {
+      if ($request.editing) {
+        $inside = $view.Editing($request.x, $request.y)
+        if (!$view.Active()) { throw 'changed' }
+        $writer.WriteLine((ConvertTo-Json -InputObject @{editing=$inside} -Compress))
+      } elseif ($request.lookup) {
         if ($request.window) {
           if ($request.window -cne $view.window) { throw 'changed' }
           $view.Probe($request.x, $request.y, $request.row -eq $true)
@@ -711,7 +724,18 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
       }
     });
   }
+  // Whether a click at this point left the cursor in a text box.
+  async function editing({ point, signal }) {
+    if (!reader || ![point?.x, point?.y].every(Number.isInteger)) return false;
+    const reply = await reader.query(
+      { self: process.pid, lookup: true, editing: true, ...point },
+      signal,
+      1500,
+    );
+    return !signal?.aborted && reply?.editing === true;
+  }
   return {
+    editing,
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),

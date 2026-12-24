@@ -191,6 +191,10 @@ class ScreenStream {
   }
 }
 
+// Words about what comes next, not about what is done.
+const promise =
+  /\b(?:I['’]?m|I am) (?:now |just |currently )?(?:going to|about to|(?!listening|here|ready|playing|opening|searching)[a-z]+ing)\b|\b(?:I['’]?ll|I will|let me)\b(?! (?:be here|know))/i;
+
 class Gemini {
   // Models that refused the speech hints. They get a plain setup from then on.
   static plain = new Set();
@@ -918,6 +922,37 @@ class Gemini {
           this.send(message);
         return;
       }
+      // "I'm setting up your draft", and then nothing. Or one step that showed
+      // no effect, and no other way tried. It gets one fresh look to go on.
+      // Never after a send or a payment: those can't be tried again.
+      const promised = turn.halfway && promise.test(turn.reply);
+      if (
+        turn.attempted &&
+        !turn.grave &&
+        !turn.nudged &&
+        !asking &&
+        (turn.unconfirmed || promised)
+      ) {
+        turn.nudged = true;
+        turn.reply = "";
+        turn.preparing = true;
+        this.note?.(
+          "asked the AI to go on: " + (promised ? "a promise" : "no effect"),
+        );
+        const data = await this.screen.update(this.direct);
+        if (this.turn !== turn) return;
+        turn.preparing = false;
+        this.deadline(turn);
+        for (const message of this.wire.text(
+          (promised
+            ? "You said what you are going to do, but the request is not finished."
+            : "The last step showed no visible effect, and the request may not be finished.") +
+            " Look at the new screen. If something is still missing, do it now with desktop, another way if the last one failed, and never send anything twice. If everything is done, say so in a few words. If you are blocked, ask one short question.",
+          data,
+        ))
+          this.send(message);
+        return;
+      }
       turn.controller.abort();
       this.turn = null;
       clearTimeout(this.timer);
@@ -1453,6 +1488,20 @@ class Gemini {
           )
         ) {
           turn.attempted = true;
+          turn.grave ||= input.some(
+            (step) =>
+              (step.effect && step.effect !== "none") ||
+              /^(?:send|pay|buy|delete|submit|publish|post)\b/i.test(
+                step.target || "",
+              ),
+          );
+          // After these there is usually more to do.
+          turn.halfway = input.some(
+            (step) =>
+              ["gmail_compose", "type", "press", "focus"].includes(
+                step.action,
+              ) || step.action.includes("click"),
+          );
           turn.unconfirmed =
             missed ||
             failed ||
@@ -1621,4 +1670,4 @@ class Gemini {
     this.error(message);
   }
 }
-module.exports = { Gemini };
+module.exports = { Gemini, promise };

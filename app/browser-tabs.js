@@ -193,7 +193,7 @@ function targets(tabs, query) {
 // during a move, re-read before input. Never repeat an unconfirmed click.
 async function closeTabs(
   step,
-  { reader, check, move, click, windowClosed, progress },
+  { reader, check, move, click, press, windowClosed, progress },
 ) {
   validateTab(step);
   async function read(id, header) {
@@ -203,6 +203,31 @@ async function closeTabs(
     if (!view?.tabs?.length)
       throw Error("Show the browser tab bar and try again.");
     return view;
+  }
+  // Bring the tab to the front with its number, then Ctrl+W. The key is only
+  // sent once this very tab is the one in front.
+  async function byKey(tab, place) {
+    const settled = async (done) => {
+      for (let i = 0; i < 12; i++) {
+        await wait(90);
+        if (windowClosed?.()) return true;
+        view = await read();
+        if (view.window !== window)
+          throw Error("Browser window changed. Stopped.");
+        if (done(view.tabs.find((t) => t.id === tab.id))) return true;
+      }
+    };
+    if (!tab.selected) {
+      await press("primary+" + place);
+      if (!(await settled((now) => !now || now.selected)))
+        throw Error("The tab did not come to the front. Stopped.");
+      if (!view.tabs.some((t) => t.id === tab.id && t.selected))
+        throw Error("Browser tabs changed. Stopped.");
+    }
+    await check();
+    await press("primary+w");
+    if (!(await settled((now) => !now)))
+      throw Error("Check the browser for unsaved work. The tab is still open.");
   }
   let view = await read();
   const window = view.window;
@@ -222,8 +247,14 @@ async function closeTabs(
         throw Error("Browser tabs changed. Stopped.");
       const header = !item.close;
       const point = item.close || item.header;
-      if (!point || (header && (selected || item.selected)))
-        throw Error("This tab has no visible close button.");
+      if (!point || (header && (selected || item.selected))) {
+        const place = view.tabs.indexOf(item) + 1;
+        if (!press || (!item.selected && place > 8))
+          throw Error("This tab has no visible close button.");
+        await byKey(item, place);
+        closed = true;
+        break;
+      }
       await move(point);
       const probe = await read(tab.id, header);
       const fresh = probe.tabs.find((t) => t.id === tab.id);

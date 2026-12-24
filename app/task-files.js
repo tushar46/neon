@@ -11,7 +11,18 @@ const fileActions = [
 ];
 function validateFile(s) {
   if (s.action === "gmail_compose") {
-    if (
+    for (const [key, most] of [
+      ["subject", 250],
+      ["body", 5000],
+    ]) {
+      if (s[key] == null || s[key] === "") delete s[key];
+      else if (typeof s[key] !== "string" || s[key].length > most)
+        throw Error(`The ${key} is too long. Use at most ${most} characters.`);
+    }
+    // A subject is one line.
+    if (s.subject) s.subject = s.subject.replace(/[\p{Cc}\s]+/gu, " ").trim();
+    if (s.text == null || s.text === "") delete s.text;
+    else if (
       typeof s.text !== "string" ||
       s.text.length > 254 ||
       !/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,63}$/i.test(
@@ -33,11 +44,38 @@ function validateFile(s) {
   } else if (s.action === "attach_file" && s.text)
     throw Error("Choose the file before attaching.");
 }
-function gmailURL(to) {
-  validateFile({ action: "gmail_compose", text: to });
-  const url = new URL("https://mail.google.com/mail/");
-  url.search = new URLSearchParams({ view: "cm", fs: "1", to }).toString();
-  return url.href;
+// Gmail's own compose address fills in the whole draft, so no box has to be
+// found, clicked or typed into. Nothing is sent.
+const longest = 7000;
+function gmailDraft(step) {
+  const draft = { ...step, action: "gmail_compose" };
+  validateFile(draft);
+  const { text: to, subject: su, body } = draft;
+  const address = (body) => {
+    const url = new URL("https://mail.google.com/mail/");
+    url.search = new URLSearchParams(
+      Object.entries({ view: "cm", fs: "1", to, su, body }).filter(
+        ([, value]) => value,
+      ),
+    ).toString();
+    return url.href;
+  };
+  // Google refuses very long addresses.
+  const fits = address(body).length <= longest;
+  const filled = [to && "To", su && "Subject", fits && body && "the message"];
+  const missing = [
+    !to && "To",
+    !su && "Subject",
+    (!body || !fits) && "the message",
+  ].filter(Boolean);
+  return {
+    url: address(fits ? body : ""),
+    note:
+      `Gmail opens a new mail${filled.some(Boolean) ? " with " + filled.filter(Boolean).join(", ") + " filled in" : ""}. Nothing was sent. If it is still loading, wait once, then check the draft.` +
+      (missing.length
+        ? ` Still empty: ${missing.join(", ")}. Fill in what the user asked for now, before you answer: click the box, type, and check it.`
+        : ""),
+  };
 }
 async function identity(file) {
   const stat = await fs.lstat(file);
@@ -196,7 +234,7 @@ function windowsChooser() {
 module.exports = {
   fileActions,
   validateFile,
-  gmailURL,
+  gmailDraft,
   TaskFiles,
   windowsChooser,
 };

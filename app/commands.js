@@ -628,8 +628,17 @@ const tool = {
               description:
                 "For close_tab use current, others, right, left, all, last, index:2, count:3 or title:YouTube. For focus give words of a title from the open windows list. On Windows, open accepts any installed app by its name (e.g. photoshop, wifi settings, device manager); Neon finds the closest installed app, else opens it through Windows search, else its website. It also opens websites by name or address (youtube, gmail, instagram, flipkart.com) and new files (new google form, new google doc, new google sheet, new google slides). Prefer open over clicking the Start menu or typing an address. For play_song give the title and artist as you heard them, spelled correctly (e.g. Ghost by Cheema Y); it opens YouTube and plays the top result by itself. For web_search give the query for Google. Start it with a site and a colon to search there instead (youtube, amazon, flipkart, google maps, wikipedia and others). For window commands use active for this window on Windows, or the requested app name, e.g. paint, androidstudio, or (" +
                 Object.keys(windows.apps).join(", ") +
-                "). For save_screenshot omit text or use desktop, documents, downloads, pictures or choose. For select_file give a basename or omit it for a picker. For gmail_compose provide one email address. Omit text for attach_file. Otherwise literal typing, label, shortcut or app name: " +
+                "). For save_screenshot omit text or use desktop, documents, downloads, pictures or choose. For select_file give a basename or omit it for a picker. For gmail_compose give the email address, or omit it if the user only gave a name. Omit text for attach_file. Otherwise literal typing, label, shortcut or app name: " +
                 appNames.join(", "),
+            },
+            subject: {
+              type: "string",
+              description: "Only for gmail_compose: the subject of the mail.",
+            },
+            body: {
+              type: "string",
+              description:
+                "Only for gmail_compose: the whole message, written out, with line breaks.",
             },
             target: {
               type: "string",
@@ -675,6 +684,10 @@ function validate(steps) {
     const { action: a, x, y, w, h } = s;
     if (a === "close_tab") validateTab(s);
     if (fileActions.includes(a)) validateFile(s);
+    if (a === "gmail_compose") {
+      const blocked = blockedText(s.body || "") || blockedText(s.subject || "");
+      if (blocked) throw Error(blocked);
+    }
     if (windows.operations.includes(a)) {
       const target = windows.windowTarget(
         s.text ?? s.target,

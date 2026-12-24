@@ -442,9 +442,7 @@ test(
     for (const mode of ["frame", "crop"])
       for (const presses of [1, 2]) {
         const label = mode + " × " + presses;
-        const dir = fs.mkdtempSync(
-          path.join(os.tmpdir(), "neon-interrupt-"),
-        );
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "neon-interrupt-"));
         let child;
         try {
           child = spawn(process.execPath, ["-e", script, mode], {

@@ -21,7 +21,14 @@ test("a follow-up chat keeps the same answer about Neon", () => {
 
 test("the AI is keyboard first, with shortcut packs for everyday apps", () => {
   assert.match(instructions, /Keyboard first/);
-  for (const app of ["Chrome and Edge:", "Excel:", "Word:", "PowerPoint:", "VS Code:", "File Explorer:"])
+  for (const app of [
+    "Chrome and Edge:",
+    "Excel:",
+    "Word:",
+    "PowerPoint:",
+    "VS Code:",
+    "File Explorer:",
+  ])
     assert(instructions.includes(app), app);
   assert.match(instructions, /Never use alt\+f4/);
 });
