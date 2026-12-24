@@ -37,9 +37,7 @@ test("everyday typing still works", () => {
     "npm install",
   ])
     assert.equal(blockedText(text), null, text);
-  assert.doesNotThrow(() =>
-    validate([{ action: "type", text: "hello world" }]),
-  );
+  assert.doesNotThrow(() => validate([{ action: "type", text: "hello world" }]));
 });
 
 test("API keys and private keys are never typed", () => {

@@ -3085,6 +3085,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           s,
           index < steps.length - 1 || !!planProgress?.running,
         );
+        if (feedback === inBox) activity("the cursor is in the text box");
         if (feedback) result = [result, feedback].filter(Boolean).join(" ");
       };
       if (tabAction) {

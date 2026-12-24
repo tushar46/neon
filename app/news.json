@@ -3,6 +3,22 @@
     "version": "1.14.2",
     "points": [
       {
+        "kind": "You can now",
+        "text": "ask for a mail draft, fully written"
+      },
+      {
+        "kind": "Fixed",
+        "text": "nothing typed after a click in a text box"
+      },
+      {
+        "kind": "Fixed",
+        "text": "stopping halfway with \"I'm setting it up\""
+      },
+      {
+        "kind": "Fixed",
+        "text": "\"close the YouTube tab\""
+      },
+      {
         "kind": "New",
         "text": "update news in a few words"
       }

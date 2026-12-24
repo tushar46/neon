@@ -2,8 +2,12 @@
 
 All notable changes to Neon. Each version links to its release with the Windows installer.
 
-## [1.14.2](https://github.com/tushar46/neon/releases/tag/v1.14.2) — short news
+## [1.14.2](https://github.com/tushar46/neon/releases/tag/v1.14.2) — mail drafts that get written
 
+- `gmail_compose` takes a subject and a message and opens Gmail with the whole draft filled in (app/task-files.js). Nothing is sent. Very long messages are typed instead.
+- A click that puts the cursor in a text box counts as done, although nothing changes on screen (`Editing` in app/controls/windows.js). Tab and the arrow keys no longer stop the steps after them either.
+- A turn that ends on "I'm setting up…" or on a step without effect gets one fresh look to go on, never after a send, a payment or a delete (app/gemini.js).
+- A tab without a visible close button closes with Ctrl+W, once that very tab is in front (app/browser-tabs.js).
 - The news of an update is one short line per change: New, You can now or Fixed (app/news.js). Longer notes of older releases are cut to their names. The details stay in this file.
 - The What's new window always ends with a link to star the repository.
 
